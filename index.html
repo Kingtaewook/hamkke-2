@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>함께하장 2.0 프로토타입</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#14101f;color:#fff}
+  #app{position:fixed;inset:0}
+  canvas{display:block;touch-action:none}
+  .hud{position:fixed;left:12px;right:12px;top:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;z-index:5}
+  .card{background:rgba(20,16,38,.72);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:10px 14px}
+  .card h1{font-size:16px;margin:0}
+  .card p{font-size:12px;margin:4px 0 0;color:#cfc8ee}
+  .badge{font-size:12px;align-self:flex-start;white-space:nowrap}
+  .bottom{position:fixed;left:12px;right:12px;bottom:12px;display:flex;gap:8px;z-index:5}
+  button{flex:1;border:0;border-radius:14px;padding:14px 10px;font-size:15px;font-weight:700;background:#ff7a59;color:#fff;cursor:pointer}
+  button.secondary{background:rgba(255,255,255,.14);color:#fff}
+  button:active{transform:scale(.98)}
+  #toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:rgba(0,0,0,.75);padding:10px 16px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:6;white-space:nowrap}
+  #toast.show{opacity:1}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div class="hud">
+  <div class="card"><h1>함께하장 2.0</h1><p>빈 좌석을 터치하면 자동 착석해요</p></div>
+  <div class="card badge" id="quality">품질 자동</div>
+</div>
+<div id="toast"></div>
+<div class="bottom">
+  <button id="stand" class="secondary">일어나기</button>
+  <button id="speak">발언하기</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const app = document.getElementById('app');
+const toastEl = document.getElementById('toast');
+const qualityEl = document.getElementById('quality');
+let toastTimer;
+function toast(msg){ toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(()=>toastEl.classList.remove('show'), 2200); }
+
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x14101f);
+scene.fog = new THREE.Fog(0x14101f, 18, 42);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 100);
+const camHome = { pos:new THREE.Vector3(0, 4.2, 11.5), look:new THREE.Vector3(0, 1.4, -3) };
+camera.position.copy(camHome.pos);
+let camTarget = { pos:camHome.pos.clone(), look:camHome.look.clone() };
+let lookCurrent = camHome.look.clone();
+
+scene.add(new THREE.HemisphereLight(0xcfc8ff, 0x241a33, 0.9));
+const key = new THREE.DirectionalLight(0xfff2e0, 1.6);
+key.position.set(4, 8, 4); key.castShadow = true;
+key.shadow.mapSize.set(1024,1024);
+scene.add(key);
+
+// floor + stage
+const floor = new THREE.Mesh(new THREE.CircleGeometry(16, 48), new THREE.MeshStandardMaterial({ color:0x241b3a, roughness:.9 }));
+floor.rotation.x = -Math.PI/2; floor.receiveShadow = true; scene.add(floor);
+
+const stage = new THREE.Mesh(new THREE.BoxGeometry(10, 0.5, 4.5), new THREE.MeshStandardMaterial({ color:0x3a2b5c, roughness:.7 }));
+stage.position.set(0, 0.25, -5.5); stage.receiveShadow = true; stage.castShadow = true; scene.add(stage);
+
+const stageEdge = new THREE.Mesh(new THREE.BoxGeometry(10, 0.08, 0.12), new THREE.MeshStandardMaterial({ color:0xff7a59, emissive:0xff7a59, emissiveIntensity:.7 }));
+stageEdge.position.set(0, 0.52, -3.28); scene.add(stageEdge);
+
+// big screen (Jitsi overlay placeholder)
+const screenGroup = new THREE.Group();
+const screenFrame = new THREE.Mesh(new THREE.BoxGeometry(7.4, 4.0, 0.18), new THREE.MeshStandardMaterial({ color:0x0d0a18, roughness:.4 }));
+screenFrame.castShadow = true;
+const screenFace = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 3.6), new THREE.MeshStandardMaterial({ color:0x1d2b52, emissive:0x2a4a8f, emissiveIntensity:.55 }));
+screenFace.position.z = 0.1;
+screenGroup.add(screenFrame, screenFace);
+screenGroup.position.set(0, 3.1, -7.6);
+scene.add(screenGroup);
+
+function makeLabel(text, w=512, h=128, size=52){
+  const c = document.createElement('canvas'); c.width=w; c.height=h;
+  const g = c.getContext('2d');
+  g.fillStyle='rgba(13,10,24,.85)'; g.beginPath(); g.roundRect(6,6,w-12,h-12,28); g.fill();
+  g.fillStyle='#fff'; g.font=`700 ${size}px system-ui,sans-serif`; g.textAlign='center'; g.textBaseline='middle';
+  g.fillText(text, w/2, h/2);
+  const tex = new THREE.CanvasTexture(c);
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, transparent:true }));
+  spr.scale.set(2.6, 0.65, 1);
+  return spr;
+}
+const screenLabel = makeLabel('화상회의 스크린 자리');
+screenLabel.position.set(0, 3.1, -7.35); scene.add(screenLabel);
+
+// fallback procedural models (used until GLB assets are placed in assets/)
+function fallbackPodium(){
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color:0x8a5a3b, roughness:.6 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.7,1.15,0.55), mat); body.position.y=.575;
+  const top = new THREE.Mesh(new THREE.BoxGeometry(0.85,0.08,0.65), mat); top.position.y=1.18; top.rotation.x=-0.18;
+  g.add(body, top); g.traverse(o=>{ if(o.isMesh){o.castShadow=true;o.receiveShadow=true;} });
+  return g;
+}
+function fallbackChairGeometry(){
+  // merged-ish single geometry via group -> use seat box as instanced base plus back handled by second instanced mesh
+  return new THREE.BoxGeometry(0.55, 0.09, 0.5);
+}
+function fallbackSpotlight(){
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color:0x2b2b33, roughness:.4, metalness:.6 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.07,2.6,12), mat); pole.position.y=1.3;
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.3,0.5,16), mat); head.position.y=2.75; head.rotation.x=0.9;
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.2,16), new THREE.MeshStandardMaterial({ color:0xffe9b0, emissive:0xffd97a, emissiveIntensity:1.4 }));
+  lens.position.set(0,2.62,0.22); lens.rotation.x=-0.65;
+  g.add(pole, head, lens); g.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
+  return g;
+}
+
+const loader = new GLTFLoader();
+function loadGLB(url){
+  return new Promise(resolve=>{
+    loader.load(url, gltf=>resolve(gltf.scene), undefined, ()=>resolve(null));
+  });
+}
+function normalizeHeight(obj, targetH){
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = box.getSize(new THREE.Vector3());
+  if(size.y > 0){ const s = targetH/size.y; obj.scale.setScalar(s); }
+  const box2 = new THREE.Box3().setFromObject(obj);
+  obj.position.y -= box2.min.y;
+  obj.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.receiveShadow=true; } });
+  return obj;
+}
+
+// seats layout
+const ROWS = 4, COLS = 6;
+const seats = [];
+for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+  seats.push({ x:(c-(COLS-1)/2)*1.15, z:-0.6 + r*1.25, row:r, col:c, taken:false });
+}
+// a few pre-taken seats with nameplates
+const takenNames = { '0-1':'피클', '0-4':'클로드', '1-2':'뮤즈' };
+seats.forEach(s=>{ const k=`${s.row}-${s.col}`; if(takenNames[k]){ s.taken=true; s.name=takenNames[k]; } });
+
+let chairMeshes = [];
+async function buildChairs(){
+  const glb = await loadGLB('assets/chair.glb');
+  if(glb){
+    // clone per seat (24 chairs, fine) so taken state can tint
+    seats.forEach(s=>{
+      const chair = normalizeHeight(glb.clone(true), 0.95);
+      chair.position.x = s.x; chair.position.z = s.z;
+      chair.rotation.y = Math.PI; // face stage (-z)
+      chair.userData.seat = s; s.object = chair;
+      scene.add(chair); chairMeshes.push(chair);
+    });
+    toast('의자 3D 파일 적용됨');
+  } else {
+    const seatGeo = fallbackChairGeometry();
+    const backGeo = new THREE.BoxGeometry(0.55, 0.6, 0.08);
+    const legGeo = new THREE.CylinderGeometry(0.035,0.035,0.45,8);
+    const mat = new THREE.MeshStandardMaterial({ color:0x7a5fd0, roughness:.55 });
+    const seatIM = new THREE.InstancedMesh(seatGeo, mat, seats.length);
+    const backIM = new THREE.InstancedMesh(backGeo, mat, seats.length);
+    const legIM = new THREE.InstancedMesh(legGeo, new THREE.MeshStandardMaterial({ color:0x333340, roughness:.4, metalness:.5 }), seats.length*4);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1,1,1);
+    seats.forEach((s,i)=>{
+      m.compose(new THREE.Vector3(s.x,0.47,s.z), q, sc); seatIM.setMatrixAt(i,m);
+      m.compose(new THREE.Vector3(s.x,0.82,s.z+0.26), q, sc); backIM.setMatrixAt(i,m);
+      [[-0.22,-0.2],[0.22,-0.2],[-0.22,0.2],[0.22,0.2]].forEach((o,j)=>{
+        m.compose(new THREE.Vector3(s.x+o[0],0.225,s.z+o[1]), q, sc); legIM.setMatrixAt(i*4+j,m);
+      });
+      s.instanceIndex = i;
+    });
+    [seatIM,backIM,legIM].forEach(im=>{ im.castShadow=true; im.receiveShadow=true; scene.add(im); });
+    seatIM.userData.isSeatIM = true; backIM.userData.isSeatIM = true;
+    chairMeshes.push(seatIM, backIM);
+  }
+  // nameplates + speaking rings for taken seats
+  seats.filter(s=>s.taken).forEach(s=>{
+    const label = makeLabel(s.name, 384, 112, 54);
+    label.scale.set(1.15, 0.34, 1);
+    label.position.set(s.x, 1.45, s.z);
+    scene.add(label); s.label = label;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.42,0.5,32), new THREE.MeshBasicMaterial({ color:0xff7a59, transparent:true, opacity:0 }));
+    ring.rotation.x = -Math.PI/2; ring.position.set(s.x, 0.02, s.z);
+    scene.add(ring); s.ring = ring;
+  });
+}
+
+async function buildStageProps(){
+  const podiumGLB = await loadGLB('assets/podium.glb');
+  const podium = podiumGLB ? normalizeHeight(podiumGLB, 1.25) : fallbackPodium();
+  podium.position.x = -2.6; podium.position.z = -5.2; podium.position.y += 0.5;
+  scene.add(podium);
+
+  const spotGLB = await loadGLB('assets/spotlight.glb');
+  [-4.4, 4.4].forEach(x=>{
+    const spot = spotGLB ? normalizeHeight(spotGLB.clone(true), 3.0) : fallbackSpotlight();
+    spot.position.x = x; spot.position.z = -3.4;
+    spot.lookAt(0, 1, -5.5);
+    scene.add(spot);
+    const beam = new THREE.SpotLight(0xffe2b0, 55, 22, 0.42, 0.55, 1.6);
+    beam.position.set(x, 2.9, -3.4);
+    beam.target.position.set(x*0.25, 0.6, -5.6);
+    scene.add(beam, beam.target);
+  });
+}
+
+// interaction: tap empty seat -> sit
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let mySeat = null;
+let downAt = null;
+
+renderer.domElement.addEventListener('pointerdown', e=>{ downAt = { x:e.clientX, y:e.clientY, t:performance.now() }; });
+renderer.domElement.addEventListener('pointerup', e=>{
+  if(!downAt) return;
+  const moved = Math.hypot(e.clientX-downAt.x, e.clientY-downAt.y);
+  downAt = null;
+  if(moved > 12) return; // drag, not tap
+  pointer.x = (e.clientX/innerWidth)*2-1;
+  pointer.y = -(e.clientY/innerHeight)*2+1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(chairMeshes, true);
+  if(!hits.length) return;
+  const hit = hits[0];
+  let seat = null;
+  if(hit.object.userData.isSeatIM && hit.instanceId !== undefined) seat = seats[hit.instanceId];
+  else { let o = hit.object; while(o && !o.userData.seat) o = o.parent; seat = o?.userData.seat; }
+  if(!seat) return;
+  if(seat.taken){ toast(`${seat.name} 님이 앉아 있어요`); return; }
+  sit(seat);
+});
+
+function sit(seat){
+  if(mySeat) mySeat.taken = false;
+  mySeat = seat; seat.taken = true; seat.name = '태욱님';
+  camTarget = {
+    pos: new THREE.Vector3(seat.x, 1.25, seat.z + 0.15),
+    look: new THREE.Vector3(0, 2.2, -7.6)
+  };
+  toast('착석했어요. 무대가 보여요');
+}
+document.getElementById('stand').addEventListener('click', ()=>{
+  if(mySeat){ mySeat.taken = false; mySeat = null; }
+  camTarget = { pos:camHome.pos.clone(), look:camHome.look.clone() };
+  toast('일어났어요');
+});
+let speaking = null;
+document.getElementById('speak').addEventListener('click', ()=>{
+  const candidates = seats.filter(s=>s.taken);
+  speaking = candidates[Math.floor(Math.random()*candidates.length)] || null;
+  if(speaking) toast(`${speaking.name} 님 발언 중`);
+});
+
+// quality auto-adjust
+let frames = 0, lastCheck = performance.now(), qualityLevel = 2;
+function adjustQuality(now){
+  frames++;
+  if(now - lastCheck < 2000) return;
+  const fps = frames * 1000 / (now - lastCheck);
+  frames = 0; lastCheck = now;
+  if(fps < 28 && qualityLevel > 0){
+    qualityLevel--;
+    renderer.setPixelRatio(qualityLevel === 1 ? Math.min(devicePixelRatio,1.5) : 1);
+    if(qualityLevel === 0){ renderer.shadowMap.enabled = false; scene.traverse(o=>{ if(o.material) o.material.needsUpdate = true; }); }
+    qualityEl.textContent = qualityLevel === 1 ? '품질 중간' : '품질 낮음';
+  } else if(fps > 55 && qualityLevel < 2){
+    qualityLevel++;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, qualityLevel === 2 ? 2 : 1.5));
+    qualityEl.textContent = qualityLevel === 2 ? '품질 높음' : '품질 중간';
+  }
+}
+
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+const clock = new THREE.Clock();
+function animate(now){
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+  camera.position.lerp(camTarget.pos, 0.045);
+  lookCurrent.lerp(camTarget.look, 0.045);
+  camera.lookAt(lookCurrent);
+  screenFace.material.emissiveIntensity = 0.5 + Math.sin(t*1.4)*0.12;
+  seats.forEach(s=>{
+    if(s.ring) s.ring.material.opacity = (speaking === s) ? 0.55 + Math.sin(t*6)*0.35 : Math.max(0, s.ring.material.opacity - 0.03);
+    if(s.label) s.label.position.y = 1.45 + Math.sin(t*1.8 + s.col)*0.03;
+  });
+  adjustQuality(now || performance.now());
+  renderer.render(scene, camera);
+}
+
+await Promise.all([buildChairs(), buildStageProps()]);
+animate();
+toast('빈 좌석을 터치해보세요');
+</script>
+</body>
+</html>
