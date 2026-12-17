@@ -29,6 +29,12 @@
   #stand{display:none;background:#7a5fd0}
   body.seated #stand{display:block}
   body.seated #joy{opacity:.35}
+  /* media (screen share / camera / mic) */
+  #mediaBar{position:fixed;left:12px;top:118px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;z-index:7}
+  #mediaBar button{border:0;cursor:pointer;color:#fff;font-weight:800;padding:10px 15px;border-radius:999px;background:rgba(255,255,255,.18);font-size:13px;backdrop-filter:blur(6px)}
+  #mediaBar button:active{transform:scale(.96)}
+  #mediaBar button.on{background:#ff7a59}
+  #mediaBar .note{font-size:11px;color:#cfc8ee;background:rgba(20,16,38,.55);padding:4px 9px;border-radius:999px}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
@@ -37,12 +43,19 @@
 <body>
 <div id="app"></div>
 <div class="hud">
-  <div class="card"><h1>함께하장 2.0</h1><p>조이스틱/WASD 이동 · 점프 버튼/스페이스<br>화면 드래그로 카메라 회전 · 빈 좌석 터치해 앉기</p></div>
+  <div class="card"><h1>함께하장 2.0</h1><p>조이스틱/WASD 이동 · 점프 버튼/스페이스<br>드래그 회전 · 두 손가락 핀치 줌 · 빈 좌석 터치해 앉기</p></div>
   <div class="card badge" id="quality">품질 자동</div>
 </div>
 <div id="toast"></div>
+<div id="mediaBar">
+  <button id="shareBtn" aria-pressed="false">내 화면 공유</button>
+  <button id="camBtn" aria-pressed="false">내 카메라</button>
+  <button id="micBtn" aria-pressed="false">마이크 켜기</button>
+  <span class="note">다른 참가자 연결은 아직 없음 · 내 화면에만 표시</span>
+</div>
 <div id="joy"><div id="joyKnob"></div></div>
 <div class="actions">
+  <button id="viewToggle" class="small">눈높이로 보기</button>
   <button id="stand" class="small">일어나기</button>
   <button id="speak" class="small">발언하기</button>
   <button id="jump">점프</button>
@@ -214,7 +227,7 @@ seats.filter(s=>s.taken).forEach(s=>{
 });
 
 /* ---------- player physics / collision ---------- */
-const P={vel:new THREE.Vector3(),vy:0,grounded:true,seated:null,walkTo:null,faceYaw:Math.PI};
+const P={vel:new THREE.Vector3(),vy:0,grounded:true,seated:null,walkTo:null,faceYaw:Math.PI,baseY:0,bob:0};
 const colliders=[]; // {x,z,r}
 seats.forEach(s=>colliders.push({x:s.x,z:s.z,r:.42,seat:s}));
 colliders.push({x:-2.6,z:-5.2,r:.55},{x:-4.4,z:-3.4,r:.4},{x:4.4,z:-3.4,r:.4});
@@ -247,6 +260,7 @@ addEventListener('keydown',e=>{
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
   keys[e.code]=true;
   if(e.code==='Space')jump();
+  if(e.code==='KeyV'&&!e.repeat)setView(viewMode==='first'?'third':'first');
 });
 addEventListener('keyup',e=>keys[e.code]=false);
 
@@ -270,23 +284,57 @@ function jump(){
 }
 document.getElementById('jump').addEventListener('pointerdown',e=>{e.preventDefault();jump();});
 
-/* camera orbit */
+/* camera orbit + view mode */
 let camYaw=0,camPitch=.42,camDist=6.2; // yaw 0 = camera behind player looking toward -z
-const camPos=new THREE.Vector3(0,4,11);
+let viewMode='third'; // 'third' | 'first'
+const focusSmooth=new THREE.Vector3(player.position.x,1.35,player.position.z);
+const viewBtn=document.getElementById('viewToggle');
+function setView(mode){
+  viewMode=mode;
+  player.visible=mode!=='first'; // hides avatar + name label (child) in first person
+  viewBtn.textContent=mode==='first'?'내 모습 보기':'눈높이로 보기';
+  toast(mode==='first'?'눈높이(1인칭)로 봐요':'내 모습(3인칭)으로 봐요');
+}
+viewBtn.addEventListener('click',()=>setView(viewMode==='first'?'third':'first'));
+
+/* drag rotate + pinch zoom */
 let drag=null;
-renderer.domElement.addEventListener('pointerdown',e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0,t:performance.now()};});
+const activePointers=new Map();
+let pinchDist=0;
+renderer.domElement.addEventListener('pointerdown',e=>{
+  activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(activePointers.size===2){
+    const [a,b]=[...activePointers.values()];
+    pinchDist=Math.hypot(a.x-b.x,a.y-b.y);
+    drag=null; // two fingers = pinch, not rotate/tap
+  }else{
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0,t:performance.now()};
+  }
+});
 renderer.domElement.addEventListener('pointermove',e=>{
+  if(activePointers.has(e.pointerId))activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(activePointers.size===2){
+    const [a,b]=[...activePointers.values()];
+    const d=Math.hypot(a.x-b.x,a.y-b.y);
+    if(pinchDist>0&&d>0)camDist=THREE.MathUtils.clamp(camDist*pinchDist/d,2.4,10);
+    pinchDist=d;
+    return;
+  }
   if(!drag||e.pointerId!==drag.id)return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   drag.moved+=Math.abs(dx)+Math.abs(dy); drag.x=e.clientX; drag.y=e.clientY;
-  camYaw-=dx*.005; camPitch=THREE.MathUtils.clamp(camPitch+dy*.004,.05,1.25);
+  camYaw-=dx*.005; camPitch=THREE.MathUtils.clamp(camPitch+dy*.004,-.35,1.25);
 });
-renderer.domElement.addEventListener('pointerup',e=>{
+function endPointer(e,isUp){
+  activePointers.delete(e.pointerId);
+  if(activePointers.size<2)pinchDist=0;
   if(!drag||e.pointerId!==drag.id)return;
-  const wasTap=drag.moved<14&&performance.now()-drag.t<450; drag=null;
+  const wasTap=isUp&&drag.moved<14&&performance.now()-drag.t<450; drag=null;
   if(wasTap)tapSeat(e);
-});
-renderer.domElement.addEventListener('wheel',e=>{camDist=THREE.MathUtils.clamp(camDist+e.deltaY*.01,3.2,10);},{passive:true});
+}
+renderer.domElement.addEventListener('pointerup',e=>endPointer(e,true));
+renderer.domElement.addEventListener('pointercancel',e=>endPointer(e,false));
+renderer.domElement.addEventListener('wheel',e=>{camDist=THREE.MathUtils.clamp(camDist+e.deltaY*.01,2.4,10);},{passive:true});
 
 /* sitting */
 const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
@@ -305,23 +353,28 @@ function tapSeat(e){
   P.walkTo={seat,x:seat.x,z:seat.z+.95}; // walk to front of chair, then sit
   toast('좌석으로 이동해요');
 }
+let preSitCam=null; // camera state to restore on stand
 function sit(seat){
   P.seated=seat; seat.taken=true; seat.name='태욱님'; P.walkTo=null; P.vy=0;
-  player.position.set(seat.x,.18,seat.z+.05);
+  player.position.set(seat.x,.18,seat.z+.05); P.baseY=.18; P.bob=0;
   P.faceYaw=Math.PI; player.rotation.y=Math.PI;
   const u=player.userData;
   u.legL.rotation.x=u.legR.rotation.x=-1.35; u.armL.rotation.x=u.armR.rotation.x=-.5;
   document.body.classList.add('seated');
+  if(!preSitCam)preSitCam={yaw:camYaw,pitch:camPitch,dist:camDist};
   camYaw=0; camPitch=.3; camDist=4.2;
+  focusSmooth.set(player.position.x,player.position.y+1.35,player.position.z);
   toast('착석했어요. 일어나기/점프로 일어나요');
 }
 function stand(silent){
   if(!P.seated)return;
   const s=P.seated; s.taken=false; P.seated=null;
-  player.position.set(s.x,0,s.z+1.0);
+  player.position.set(s.x,0,s.z+1.0); P.baseY=0; P.bob=0; P.vy=0; P.grounded=true;
   const u=player.userData;
   u.legL.rotation.x=u.legR.rotation.x=0; u.armL.rotation.x=u.armR.rotation.x=0;
   document.body.classList.remove('seated');
+  if(preSitCam){camYaw=preSitCam.yaw;camPitch=preSitCam.pitch;camDist=preSitCam.dist;preSitCam=null;}
+  focusSmooth.set(player.position.x,player.position.y+1.35,player.position.z);
   if(!silent)toast('일어났어요');
 }
 document.getElementById('stand').addEventListener('click',()=>stand());
@@ -330,6 +383,88 @@ document.getElementById('speak').addEventListener('click',()=>{
   const c=seats.filter(s=>s.taken&&s!==P.seated);
   speaking=c[Math.floor(Math.random()*c.length)]||null;
   if(speaking)toast(`${speaking.name} 님 발언 중`);
+});
+
+/* ---------- media: screen share / camera / mic (local preview only, no peers yet) ---------- */
+const shareBtn=document.getElementById('shareBtn'),camBtn=document.getElementById('camBtn'),micBtn=document.getElementById('micBtn');
+const mediaVideo=document.createElement('video');
+mediaVideo.muted=true; mediaVideo.playsInline=true; mediaVideo.autoplay=true;
+let shareStream=null,camStream=null,micStream=null,micOn=false;
+let screenVideoOn=false,videoTexture=null;
+const screenIdleMaterial=screenFace.material;
+
+function showOnScreen(stream){
+  mediaVideo.srcObject=stream;
+  mediaVideo.play().catch(()=>{});
+  if(!videoTexture){
+    videoTexture=new THREE.VideoTexture(mediaVideo);
+    videoTexture.colorSpace=THREE.SRGBColorSpace;
+  }
+  screenFace.material=new THREE.MeshBasicMaterial({map:videoTexture,toneMapped:false});
+  screenLabel.visible=false;
+  screenVideoOn=true;
+  const fit=()=>{ // cover-crop to the 7x3.6 screen aspect
+    const vw=mediaVideo.videoWidth,vh=mediaVideo.videoHeight;
+    if(!vw||!vh)return;
+    const screenAspect=7/3.6,videoAspect=vw/vh;
+    if(videoAspect>screenAspect){const r=screenAspect/videoAspect;videoTexture.repeat.set(r,1);videoTexture.offset.set((1-r)/2,0);}
+    else{const r=videoAspect/screenAspect;videoTexture.repeat.set(1,r);videoTexture.offset.set(0,(1-r)/2);}
+  };
+  mediaVideo.onloadedmetadata=fit; fit();
+}
+function refreshScreen(){
+  const stream=shareStream||camStream; // screen share wins, camera is fallback
+  if(stream)showOnScreen(stream);
+  else{
+    mediaVideo.srcObject=null;
+    screenFace.material=screenIdleMaterial;
+    screenLabel.visible=true;
+    screenVideoOn=false;
+  }
+}
+function setBtn(btn,on,label){btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',String(on));if(label)btn.textContent=label;}
+function mediaError(e,kind){
+  if(e&&e.name==='NotAllowedError')toast('권한이 거부됐어요. 브라우저 설정에서 허용해주세요');
+  else if(e&&e.name==='NotFoundError')toast(kind==='mic'?'마이크를 찾지 못했어요':'카메라를 찾지 못했어요');
+  else toast('켜지 못했어요. 다시 시도해주세요');
+}
+function stopStream(stream){if(stream)stream.getTracks().forEach(tr=>{tr.onended=null;tr.stop();});}
+
+shareBtn.addEventListener('click',async()=>{
+  if(shareStream){stopStream(shareStream);shareStream=null;setBtn(shareBtn,false,'내 화면 공유');refreshScreen();toast('화면 공유를 껐어요');return;}
+  if(!navigator.mediaDevices?.getDisplayMedia){toast('이 기기/브라우저에서는 화면 공유를 지원하지 않아요');return;}
+  try{
+    shareStream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+    shareStream.getVideoTracks()[0].onended=()=>{shareStream=null;setBtn(shareBtn,false,'내 화면 공유');refreshScreen();};
+    setBtn(shareBtn,true,'화면 공유 끄기');refreshScreen();
+    toast('내 화면이 대형 스크린에 표시돼요');
+  }catch(e){mediaError(e,'share');}
+});
+camBtn.addEventListener('click',async()=>{
+  if(camStream){stopStream(camStream);camStream=null;setBtn(camBtn,false,'내 카메라');refreshScreen();toast('카메라를 껐어요');return;}
+  if(!navigator.mediaDevices?.getUserMedia){toast('이 브라우저에서는 카메라를 지원하지 않아요');return;}
+  try{
+    camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
+    camStream.getVideoTracks()[0].onended=()=>{camStream=null;setBtn(camBtn,false,'내 카메라');refreshScreen();};
+    setBtn(camBtn,true,'카메라 끄기');refreshScreen();
+    toast(shareStream?'카메라 켜짐 (스크린은 화면 공유 중)':'내 카메라가 대형 스크린에 표시돼요');
+  }catch(e){mediaError(e,'cam');}
+});
+micBtn.addEventListener('click',async()=>{
+  if(micStream){
+    micOn=!micOn;
+    micStream.getAudioTracks().forEach(tr=>tr.enabled=micOn);
+    setBtn(micBtn,micOn,micOn?'마이크 끄기':'마이크 켜기');
+    toast(micOn?'마이크 켜짐 (아직 전송은 안 돼요)':'마이크 꺼짐');
+    return;
+  }
+  if(!navigator.mediaDevices?.getUserMedia){toast('이 브라우저에서는 마이크를 지원하지 않아요');return;}
+  try{
+    micStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+    micOn=true;
+    setBtn(micBtn,true,'마이크 끄기');
+    toast('마이크 켜짐 (아직 전송은 안 돼요)');
+  }catch(e){mediaError(e,'mic');}
 });
 
 /* ---------- quality auto-adjust ---------- */
@@ -373,8 +508,8 @@ function animate(now){
       else{moveX=dx/d;moveZ=dz/d;}
     }else if(inputLen>.12){
       const sin=Math.sin(camYaw),cos=Math.cos(camYaw);
-      // forward on ground = direction camera looks
-      moveX=(ix*cos-iz*sin); moveZ=(ix*sin+iz*cos);
+      // camera looks along (-sin,-cos) on the ground; right is (cos,-sin)
+      moveX=(ix*cos+iz*sin); moveZ=(-ix*sin+iz*cos);
       const l=Math.hypot(moveX,moveZ); moveX/=l;moveZ/=l;
       moveX*=inputLen;moveZ*=inputLen;
     }
@@ -384,12 +519,13 @@ function animate(now){
     P.vel.z+=(targetVz-P.vel.z)*Math.min(1,accel*dt);
     player.position.x+=P.vel.x*dt;
     player.position.z+=P.vel.z*dt;
-    // gravity / jump / landing
+    // gravity / jump / landing (P.baseY = physics height, walk bob excluded)
     const gh=groundHeight(player.position.x,player.position.z);
-    if(!P.grounded||player.position.y>gh+.001){
-      P.vy-=19*dt; player.position.y+=P.vy*dt;
-      if(player.position.y<=gh){player.position.y=gh;P.vy=0;P.grounded=true;}
-    }else{player.position.y=gh;P.grounded=true;}
+    if(!P.grounded||P.baseY>gh+.001){
+      P.vy-=19*dt; P.baseY+=P.vy*dt;
+      if(P.baseY<=gh){P.baseY=gh;P.vy=0;P.grounded=true;}
+    }else{P.baseY=gh;P.grounded=true;}
+    player.position.y=P.baseY; // collide() reads pos.y for stage-edge check
     collide(player.position);
     // facing
     const speed=Math.hypot(P.vel.x,P.vel.z);
@@ -412,27 +548,44 @@ function animate(now){
       const swing=Math.sin(walkPhase)*.75;
       u.legL.rotation.x=swing;u.legR.rotation.x=-swing;
       u.armL.rotation.x=-swing*.8;u.armR.rotation.x=swing*.8;
-      player.position.y=gh+Math.abs(Math.sin(walkPhase))*.05;
+      P.bob=Math.abs(Math.sin(walkPhase))*.05; // visual only, never fed to camera focus
     }else{
-      walkPhase=0;
+      walkPhase=0; P.bob=0;
       [u.legL,u.legR,u.armL,u.armR].forEach(l=>l.rotation.x+=(0-l.rotation.x)*10*dt);
       u.torso.position.y=.92+Math.sin(t*2)*.012; // idle breathing
     }
+    player.position.y=P.baseY+P.bob;
   }
 
-  // third-person follow camera
-  const focus=new THREE.Vector3(player.position.x,player.position.y+1.35,player.position.z);
-  const desired=new THREE.Vector3(
-    focus.x+Math.sin(camYaw)*Math.cos(camPitch)*camDist,
-    focus.y+Math.sin(camPitch)*camDist,
-    focus.z+Math.cos(camYaw)*Math.cos(camPitch)*camDist
-  );
-  desired.y=Math.max(desired.y,.5);
-  camPos.lerp(desired,1-Math.pow(.0001,dt)); // smooth, frame-rate independent
-  camera.position.copy(camPos);
-  camera.lookAt(focus);
+  // follow camera: stiff focus tracking (no elastic distance wobble),
+  // focus height uses physics baseY so walk bob never shakes the view
+  const focusTarget=new THREE.Vector3(player.position.x,P.baseY+1.35,player.position.z);
+  focusSmooth.lerp(focusTarget,1-Math.exp(-22*dt));
+  if(focusSmooth.distanceTo(focusTarget)<.001)focusSmooth.copy(focusTarget);
+  if(viewMode==='first'){
+    const eye=new THREE.Vector3(player.position.x,P.baseY+(P.seated?1.42:1.52),player.position.z);
+    camera.position.copy(eye);
+    const look=new THREE.Vector3(
+      eye.x-Math.sin(camYaw)*Math.cos(camPitch),
+      eye.y-Math.sin(camPitch),
+      eye.z-Math.cos(camYaw)*Math.cos(camPitch)
+    );
+    camera.lookAt(look);
+  }else{
+    const desired=new THREE.Vector3(
+      focusSmooth.x+Math.sin(camYaw)*Math.cos(camPitch)*camDist,
+      focusSmooth.y+Math.sin(camPitch)*camDist,
+      focusSmooth.z+Math.cos(camYaw)*Math.cos(camPitch)*camDist
+    );
+    // minimal wall collision: keep camera inside the room instead of clipping through walls
+    desired.x=THREE.MathUtils.clamp(desired.x,-8.3,8.3);
+    desired.z=THREE.MathUtils.clamp(desired.z,-7.7,8.1);
+    desired.y=THREE.MathUtils.clamp(desired.y,.45,5.7);
+    camera.position.copy(desired); // exact offset from focus = constant distance
+    camera.lookAt(focusSmooth);
+  }
 
-  screenFace.material.emissiveIntensity=.5+Math.sin(t*1.4)*.12;
+  if(!screenVideoOn)screenFace.material.emissiveIntensity=.5+Math.sin(t*1.4)*.12;
   seats.forEach(s=>{
     if(s.ring)s.ring.material.opacity=(speaking===s)?.55+Math.sin(t*6)*.35:Math.max(0,s.ring.material.opacity-.03);
     if(s.npc)s.npc.position.y=.18+Math.sin(t*1.8+s.col)*.015;
