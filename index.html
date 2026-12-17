@@ -3,23 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>함께하장 2.0 프로토타입</title>
+<title>함께하장 2.0</title>
 <style>
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
   html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#14101f;color:#fff}
   #app{position:fixed;inset:0}
   canvas{display:block;touch-action:none}
   .hud{position:fixed;left:12px;right:12px;top:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;z-index:5}
   .card{background:rgba(20,16,38,.72);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:10px 14px}
   .card h1{font-size:16px;margin:0}
-  .card p{font-size:12px;margin:4px 0 0;color:#cfc8ee}
+  .card p{font-size:12px;margin:4px 0 0;color:#cfc8ee;line-height:1.45}
   .badge{font-size:12px;align-self:flex-start;white-space:nowrap}
-  .bottom{position:fixed;left:12px;right:12px;bottom:12px;display:flex;gap:8px;z-index:5}
-  button{flex:1;border:0;border-radius:14px;padding:14px 10px;font-size:15px;font-weight:700;background:#ff7a59;color:#fff;cursor:pointer}
-  button.secondary{background:rgba(255,255,255,.14);color:#fff}
-  button:active{transform:scale(.98)}
-  #toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:rgba(0,0,0,.75);padding:10px 16px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:6;white-space:nowrap}
+  #toast{position:fixed;left:50%;top:86px;transform:translateX(-50%);background:rgba(0,0,0,.78);padding:10px 16px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:6;white-space:nowrap}
   #toast.show{opacity:1}
+  /* joystick */
+  #joy{position:fixed;left:22px;bottom:26px;width:128px;height:128px;border-radius:50%;background:rgba(255,255,255,.10);border:1.5px solid rgba(255,255,255,.28);z-index:7;touch-action:none}
+  #joyKnob{position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;background:rgba(255,122,89,.92);transform:translate(-50%,-50%);box-shadow:0 4px 14px rgba(0,0,0,.4)}
+  /* right buttons */
+  .actions{position:fixed;right:20px;bottom:26px;display:flex;flex-direction:column;align-items:center;gap:12px;z-index:7}
+  .actions button{border:0;cursor:pointer;color:#fff;font-weight:800}
+  #jump{width:84px;height:84px;border-radius:50%;background:#ff7a59;font-size:16px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+  #jump:active{transform:scale(.94)}
+  .small{padding:11px 16px;border-radius:999px;background:rgba(255,255,255,.18);font-size:13px;backdrop-filter:blur(6px)}
+  .small:active{transform:scale(.96)}
+  #stand{display:none;background:#7a5fd0}
+  body.seated #stand{display:block}
+  body.seated #joy{opacity:.35}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
@@ -28,287 +37,413 @@
 <body>
 <div id="app"></div>
 <div class="hud">
-  <div class="card"><h1>함께하장 2.0</h1><p>빈 좌석을 터치하면 자동 착석해요</p></div>
+  <div class="card"><h1>함께하장 2.0</h1><p>조이스틱/WASD 이동 · 점프 버튼/스페이스<br>화면 드래그로 카메라 회전 · 빈 좌석 터치해 앉기</p></div>
   <div class="card badge" id="quality">품질 자동</div>
 </div>
 <div id="toast"></div>
-<div class="bottom">
-  <button id="stand" class="secondary">일어나기</button>
-  <button id="speak">발언하기</button>
+<div id="joy"><div id="joyKnob"></div></div>
+<div class="actions">
+  <button id="stand" class="small">일어나기</button>
+  <button id="speak" class="small">발언하기</button>
+  <button id="jump">점프</button>
 </div>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const app = document.getElementById('app');
-const toastEl = document.getElementById('toast');
-const qualityEl = document.getElementById('quality');
+const toastEl=document.getElementById('toast'), qualityEl=document.getElementById('quality');
 let toastTimer;
-function toast(msg){ toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(()=>toastEl.classList.remove('show'), 2200); }
+function toast(m){toastEl.textContent=m;toastEl.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.classList.remove('show'),2400);}
 
-const renderer = new THREE.WebGLRenderer({ antialias:true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-app.appendChild(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.getElementById('app').appendChild(renderer.domElement);
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x14101f);
-scene.fog = new THREE.Fog(0x14101f, 18, 42);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x14101f);
+scene.fog=new THREE.Fog(0x14101f,20,46);
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,100);
 
-const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 100);
-const camHome = { pos:new THREE.Vector3(0, 4.2, 11.5), look:new THREE.Vector3(0, 1.4, -3) };
-camera.position.copy(camHome.pos);
-let camTarget = { pos:camHome.pos.clone(), look:camHome.look.clone() };
-let lookCurrent = camHome.look.clone();
-
-scene.add(new THREE.HemisphereLight(0xcfc8ff, 0x241a33, 0.9));
-const key = new THREE.DirectionalLight(0xfff2e0, 1.6);
-key.position.set(4, 8, 4); key.castShadow = true;
-key.shadow.mapSize.set(1024,1024);
+scene.add(new THREE.HemisphereLight(0xcfc8ff,0x241a33,.95));
+const key=new THREE.DirectionalLight(0xfff2e0,1.6);
+key.position.set(4,9,5); key.castShadow=true; key.shadow.mapSize.set(1024,1024);
+key.shadow.camera.left=-12;key.shadow.camera.right=12;key.shadow.camera.top=12;key.shadow.camera.bottom=-12;
 scene.add(key);
 
-// floor + stage
-const floor = new THREE.Mesh(new THREE.CircleGeometry(16, 48), new THREE.MeshStandardMaterial({ color:0x241b3a, roughness:.9 }));
-floor.rotation.x = -Math.PI/2; floor.receiveShadow = true; scene.add(floor);
+/* ---------- room ---------- */
+const BOUND={x:8.2,zMin:-7.1,zMax:7.6};
+const floor=new THREE.Mesh(new THREE.CircleGeometry(17,48),new THREE.MeshStandardMaterial({color:0x241b3a,roughness:.9}));
+floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; scene.add(floor);
+// carpet aisle
+const carpet=new THREE.Mesh(new THREE.PlaneGeometry(2.2,10),new THREE.MeshStandardMaterial({color:0x35265a,roughness:1}));
+carpet.rotation.x=-Math.PI/2; carpet.position.set(0,.01,1.6); carpet.receiveShadow=true; scene.add(carpet);
+// walls (visual boundary)
+const wallMat=new THREE.MeshStandardMaterial({color:0x1d1533,roughness:.95,side:THREE.DoubleSide});
+function wall(w,h,x,y,z,ry){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),wallMat);m.position.set(x,y,z);m.rotation.y=ry;m.receiveShadow=true;scene.add(m);}
+wall(17,6,0,3,-8,0); wall(17,6,0,3,8.4,Math.PI); wall(16.4,6,-8.6,3,.2,Math.PI/2); wall(16.4,6,8.6,3,.2,-Math.PI/2);
 
-const stage = new THREE.Mesh(new THREE.BoxGeometry(10, 0.5, 4.5), new THREE.MeshStandardMaterial({ color:0x3a2b5c, roughness:.7 }));
-stage.position.set(0, 0.25, -5.5); stage.receiveShadow = true; stage.castShadow = true; scene.add(stage);
+const STAGE={x:5,zMin:-7.75,zMax:-3.25,h:.5};
+const stage=new THREE.Mesh(new THREE.BoxGeometry(10,.5,4.5),new THREE.MeshStandardMaterial({color:0x3a2b5c,roughness:.7}));
+stage.position.set(0,.25,-5.5); stage.receiveShadow=true; stage.castShadow=true; scene.add(stage);
+const stageEdge=new THREE.Mesh(new THREE.BoxGeometry(10,.08,.12),new THREE.MeshStandardMaterial({color:0xff7a59,emissive:0xff7a59,emissiveIntensity:.8}));
+stageEdge.position.set(0,.52,-3.28); scene.add(stageEdge);
+// steps up to stage (center)
+const steps=new THREE.Mesh(new THREE.BoxGeometry(2,.25,.7),new THREE.MeshStandardMaterial({color:0x46336e,roughness:.8}));
+steps.position.set(0,.125,-2.9); steps.castShadow=true; steps.receiveShadow=true; scene.add(steps);
 
-const stageEdge = new THREE.Mesh(new THREE.BoxGeometry(10, 0.08, 0.12), new THREE.MeshStandardMaterial({ color:0xff7a59, emissive:0xff7a59, emissiveIntensity:.7 }));
-stageEdge.position.set(0, 0.52, -3.28); scene.add(stageEdge);
+/* big screen (Jitsi overlay placeholder) */
+const screenGroup=new THREE.Group();
+const screenFrame=new THREE.Mesh(new THREE.BoxGeometry(7.4,4,.18),new THREE.MeshStandardMaterial({color:0x0d0a18,roughness:.4}));
+screenFrame.castShadow=true;
+const screenFace=new THREE.Mesh(new THREE.PlaneGeometry(7,3.6),new THREE.MeshStandardMaterial({color:0x1d2b52,emissive:0x2a4a8f,emissiveIntensity:.55}));
+screenFace.position.z=.1; screenGroup.add(screenFrame,screenFace);
+screenGroup.position.set(0,3.1,-7.7); scene.add(screenGroup);
 
-// big screen (Jitsi overlay placeholder)
-const screenGroup = new THREE.Group();
-const screenFrame = new THREE.Mesh(new THREE.BoxGeometry(7.4, 4.0, 0.18), new THREE.MeshStandardMaterial({ color:0x0d0a18, roughness:.4 }));
-screenFrame.castShadow = true;
-const screenFace = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 3.6), new THREE.MeshStandardMaterial({ color:0x1d2b52, emissive:0x2a4a8f, emissiveIntensity:.55 }));
-screenFace.position.z = 0.1;
-screenGroup.add(screenFrame, screenFace);
-screenGroup.position.set(0, 3.1, -7.6);
-scene.add(screenGroup);
-
-function makeLabel(text, w=512, h=128, size=52){
-  const c = document.createElement('canvas'); c.width=w; c.height=h;
-  const g = c.getContext('2d');
-  g.fillStyle='rgba(13,10,24,.85)'; g.beginPath(); g.roundRect(6,6,w-12,h-12,28); g.fill();
-  g.fillStyle='#fff'; g.font=`700 ${size}px system-ui,sans-serif`; g.textAlign='center'; g.textBaseline='middle';
-  g.fillText(text, w/2, h/2);
-  const tex = new THREE.CanvasTexture(c);
-  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, transparent:true }));
-  spr.scale.set(2.6, 0.65, 1);
-  return spr;
+function makeLabel(text,scale=1){
+  const c=document.createElement('canvas');c.width=512;c.height=128;
+  const g=c.getContext('2d');
+  g.fillStyle='rgba(13,10,24,.85)';g.beginPath();g.roundRect(70,18,372,92,46);g.fill();
+  g.fillStyle='#fff';g.font='700 56px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';
+  g.fillText(text,256,66);
+  const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthTest:false}));
+  spr.scale.set(1.5*scale,.375*scale,1); return spr;
 }
-const screenLabel = makeLabel('화상회의 스크린 자리');
-screenLabel.position.set(0, 3.1, -7.35); scene.add(screenLabel);
+const screenLabel=makeLabel('화상회의 스크린',1.7); screenLabel.position.set(0,3.1,-7.45); scene.add(screenLabel);
 
-// fallback procedural models (used until GLB assets are placed in assets/)
-function fallbackPodium(){
-  const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color:0x8a5a3b, roughness:.6 });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.7,1.15,0.55), mat); body.position.y=.575;
-  const top = new THREE.Mesh(new THREE.BoxGeometry(0.85,0.08,0.65), mat); top.position.y=1.18; top.rotation.x=-0.18;
-  g.add(body, top); g.traverse(o=>{ if(o.isMesh){o.castShadow=true;o.receiveShadow=true;} });
-  return g;
-}
-function fallbackChairGeometry(){
-  // merged-ish single geometry via group -> use seat box as instanced base plus back handled by second instanced mesh
-  return new THREE.BoxGeometry(0.55, 0.09, 0.5);
-}
-function fallbackSpotlight(){
-  const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color:0x2b2b33, roughness:.4, metalness:.6 });
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.07,2.6,12), mat); pole.position.y=1.3;
-  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.3,0.5,16), mat); head.position.y=2.75; head.rotation.x=0.9;
-  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.2,16), new THREE.MeshStandardMaterial({ color:0xffe9b0, emissive:0xffd97a, emissiveIntensity:1.4 }));
-  lens.position.set(0,2.62,0.22); lens.rotation.x=-0.65;
-  g.add(pole, head, lens); g.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
-  return g;
-}
-
-const loader = new GLTFLoader();
-function loadGLB(url){
-  return new Promise(resolve=>{
-    loader.load(url, gltf=>resolve(gltf.scene), undefined, ()=>resolve(null));
-  });
-}
-function normalizeHeight(obj, targetH){
-  const box = new THREE.Box3().setFromObject(obj);
-  const size = box.getSize(new THREE.Vector3());
-  if(size.y > 0){ const s = targetH/size.y; obj.scale.setScalar(s); }
-  const box2 = new THREE.Box3().setFromObject(obj);
-  obj.position.y -= box2.min.y;
-  obj.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.receiveShadow=true; } });
+/* ---------- GLB props (with fallbacks) ---------- */
+const loader=new GLTFLoader();
+const loadGLB=url=>new Promise(r=>loader.load(url,g=>r(g.scene),undefined,()=>r(null)));
+function normalizeHeight(obj,targetH){
+  const box=new THREE.Box3().setFromObject(obj),size=box.getSize(new THREE.Vector3());
+  if(size.y>0)obj.scale.setScalar(targetH/size.y);
+  obj.position.y-=new THREE.Box3().setFromObject(obj).min.y;
+  obj.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
   return obj;
 }
+function fallbackPodium(){const g=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color:0x8a5a3b,roughness:.6});
+  const b=new THREE.Mesh(new THREE.BoxGeometry(.7,1.15,.55),mat);b.position.y=.575;
+  const t=new THREE.Mesh(new THREE.BoxGeometry(.85,.08,.65),mat);t.position.y=1.18;t.rotation.x=-.18;
+  g.add(b,t);g.traverse(o=>{if(o.isMesh)o.castShadow=true;});return g;}
+function fallbackSpotlight(){const g=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color:0x2b2b33,roughness:.4,metalness:.6});
+  const p=new THREE.Mesh(new THREE.CylinderGeometry(.05,.07,2.6,12),mat);p.position.y=1.3;
+  const h=new THREE.Mesh(new THREE.CylinderGeometry(.22,.3,.5,16),mat);h.position.y=2.75;h.rotation.x=.9;
+  g.add(p,h);g.traverse(o=>{if(o.isMesh)o.castShadow=true;});return g;}
 
-// seats layout
-const ROWS = 4, COLS = 6;
-const seats = [];
-for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
-  seats.push({ x:(c-(COLS-1)/2)*1.15, z:-0.6 + r*1.25, row:r, col:c, taken:false });
-}
-// a few pre-taken seats with nameplates
-const takenNames = { '0-1':'피클', '0-4':'클로드', '1-2':'뮤즈' };
-seats.forEach(s=>{ const k=`${s.row}-${s.col}`; if(takenNames[k]){ s.taken=true; s.name=takenNames[k]; } });
+/* ---------- seats ---------- */
+const ROWS=4,COLS=6,seats=[];
+for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)
+  seats.push({x:(c-(COLS-1)/2)*1.3+(c>=3?.55:-.55),z:-.7+r*1.35,row:r,col:c,taken:false});
+const takenNames={'0-1':'피클','0-4':'클로드','1-2':'뮤즈'};
+seats.forEach(s=>{const n=takenNames[`${s.row}-${s.col}`];if(n){s.taken=true;s.name=n;}});
+let chairMeshes=[];
 
-let chairMeshes = [];
 async function buildChairs(){
-  const glb = await loadGLB('assets/chair.glb');
+  const glb=await loadGLB('assets/chair.glb');
   if(glb){
-    // clone per seat (24 chairs, fine) so taken state can tint
     seats.forEach(s=>{
-      const chair = normalizeHeight(glb.clone(true), 0.95);
-      chair.position.x = s.x; chair.position.z = s.z;
-      chair.rotation.y = Math.PI; // face stage (-z)
-      chair.userData.seat = s; s.object = chair;
-      scene.add(chair); chairMeshes.push(chair);
+      const chair=normalizeHeight(glb.clone(true),.95);
+      chair.position.x=s.x;chair.position.z=s.z;chair.rotation.y=Math.PI;
+      chair.userData.seat=s;s.object=chair;scene.add(chair);chairMeshes.push(chair);
     });
-    toast('의자 3D 파일 적용됨');
-  } else {
-    const seatGeo = fallbackChairGeometry();
-    const backGeo = new THREE.BoxGeometry(0.55, 0.6, 0.08);
-    const legGeo = new THREE.CylinderGeometry(0.035,0.035,0.45,8);
-    const mat = new THREE.MeshStandardMaterial({ color:0x7a5fd0, roughness:.55 });
-    const seatIM = new THREE.InstancedMesh(seatGeo, mat, seats.length);
-    const backIM = new THREE.InstancedMesh(backGeo, mat, seats.length);
-    const legIM = new THREE.InstancedMesh(legGeo, new THREE.MeshStandardMaterial({ color:0x333340, roughness:.4, metalness:.5 }), seats.length*4);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1,1,1);
+  }else{
+    const mat=new THREE.MeshStandardMaterial({color:0x7a5fd0,roughness:.55});
+    const seatIM=new THREE.InstancedMesh(new THREE.BoxGeometry(.55,.09,.5),mat,seats.length);
+    const backIM=new THREE.InstancedMesh(new THREE.BoxGeometry(.55,.6,.08),mat,seats.length);
+    const m=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3(1,1,1);
     seats.forEach((s,i)=>{
-      m.compose(new THREE.Vector3(s.x,0.47,s.z), q, sc); seatIM.setMatrixAt(i,m);
-      m.compose(new THREE.Vector3(s.x,0.82,s.z+0.26), q, sc); backIM.setMatrixAt(i,m);
-      [[-0.22,-0.2],[0.22,-0.2],[-0.22,0.2],[0.22,0.2]].forEach((o,j)=>{
-        m.compose(new THREE.Vector3(s.x+o[0],0.225,s.z+o[1]), q, sc); legIM.setMatrixAt(i*4+j,m);
-      });
-      s.instanceIndex = i;
+      m.compose(new THREE.Vector3(s.x,.47,s.z),q,sc);seatIM.setMatrixAt(i,m);
+      m.compose(new THREE.Vector3(s.x,.82,s.z+.26),q,sc);backIM.setMatrixAt(i,m);
     });
-    [seatIM,backIM,legIM].forEach(im=>{ im.castShadow=true; im.receiveShadow=true; scene.add(im); });
-    seatIM.userData.isSeatIM = true; backIM.userData.isSeatIM = true;
-    chairMeshes.push(seatIM, backIM);
+    [seatIM,backIM].forEach(im=>{im.castShadow=true;im.receiveShadow=true;im.userData.isSeatIM=true;scene.add(im);chairMeshes.push(im);});
   }
-  // nameplates + speaking rings for taken seats
-  seats.filter(s=>s.taken).forEach(s=>{
-    const label = makeLabel(s.name, 384, 112, 54);
-    label.scale.set(1.15, 0.34, 1);
-    label.position.set(s.x, 1.45, s.z);
-    scene.add(label); s.label = label;
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.42,0.5,32), new THREE.MeshBasicMaterial({ color:0xff7a59, transparent:true, opacity:0 }));
-    ring.rotation.x = -Math.PI/2; ring.position.set(s.x, 0.02, s.z);
-    scene.add(ring); s.ring = ring;
-  });
 }
-
 async function buildStageProps(){
-  const podiumGLB = await loadGLB('assets/podium.glb');
-  const podium = podiumGLB ? normalizeHeight(podiumGLB, 1.25) : fallbackPodium();
-  podium.position.x = -2.6; podium.position.z = -5.2; podium.position.y += 0.5;
-  scene.add(podium);
-
-  const spotGLB = await loadGLB('assets/spotlight.glb');
-  [-4.4, 4.4].forEach(x=>{
-    const spot = spotGLB ? normalizeHeight(spotGLB.clone(true), 3.0) : fallbackSpotlight();
-    spot.position.x = x; spot.position.z = -3.4;
-    spot.lookAt(0, 1, -5.5);
-    scene.add(spot);
-    const beam = new THREE.SpotLight(0xffe2b0, 55, 22, 0.42, 0.55, 1.6);
-    beam.position.set(x, 2.9, -3.4);
-    beam.target.position.set(x*0.25, 0.6, -5.6);
-    scene.add(beam, beam.target);
+  const pg=await loadGLB('assets/podium.glb');
+  const podium=pg?normalizeHeight(pg,1.25):fallbackPodium();
+  podium.position.x=-2.6;podium.position.z=-5.2;podium.position.y+=STAGE.h;scene.add(podium);
+  const sg=await loadGLB('assets/spotlight.glb');
+  [-4.4,4.4].forEach(x=>{
+    const spot=sg?normalizeHeight(sg.clone(true),3):fallbackSpotlight();
+    spot.position.x=x;spot.position.z=-3.4;spot.lookAt(0,1,-5.5);scene.add(spot);
+    const beam=new THREE.SpotLight(0xffe2b0,55,22,.42,.55,1.6);
+    beam.position.set(x,2.9,-3.4);beam.target.position.set(x*.25,.6,-5.6);scene.add(beam,beam.target);
   });
 }
 
-// interaction: tap empty seat -> sit
-const raycaster = new THREE.Raycaster();
-const pointer = new THREE.Vector2();
-let mySeat = null;
-let downAt = null;
-
-renderer.domElement.addEventListener('pointerdown', e=>{ downAt = { x:e.clientX, y:e.clientY, t:performance.now() }; });
-renderer.domElement.addEventListener('pointerup', e=>{
-  if(!downAt) return;
-  const moved = Math.hypot(e.clientX-downAt.x, e.clientY-downAt.y);
-  downAt = null;
-  if(moved > 12) return; // drag, not tap
-  pointer.x = (e.clientX/innerWidth)*2-1;
-  pointer.y = -(e.clientY/innerHeight)*2+1;
-  raycaster.setFromCamera(pointer, camera);
-  const hits = raycaster.intersectObjects(chairMeshes, true);
-  if(!hits.length) return;
-  const hit = hits[0];
-  let seat = null;
-  if(hit.object.userData.isSeatIM && hit.instanceId !== undefined) seat = seats[hit.instanceId];
-  else { let o = hit.object; while(o && !o.userData.seat) o = o.parent; seat = o?.userData.seat; }
-  if(!seat) return;
-  if(seat.taken){ toast(`${seat.name} 님이 앉아 있어요`); return; }
-  sit(seat);
-});
-
-function sit(seat){
-  if(mySeat) mySeat.taken = false;
-  mySeat = seat; seat.taken = true; seat.name = '태욱님';
-  camTarget = {
-    pos: new THREE.Vector3(seat.x, 1.25, seat.z + 0.15),
-    look: new THREE.Vector3(0, 2.2, -7.6)
-  };
-  toast('착석했어요. 무대가 보여요');
+/* ---------- avatars ---------- */
+function makeAvatar({body=0xff7a59,skin=0xffd9b3,hair=0x3a2a20,pants=0x33415e}={}){
+  const g=new THREE.Group();
+  const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.65});
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.24,.34,6,14),mat(body)); torso.position.y=.92;
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.24,20,16),mat(skin)); head.position.y=1.48;
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(.255,20,12,0,Math.PI*2,0,Math.PI*.45),mat(hair)); cap.position.y=1.52;
+  const eyeGeo=new THREE.SphereGeometry(.032,8,8),eyeMat=mat(0x1a1426);
+  const eL=new THREE.Mesh(eyeGeo,eyeMat);eL.position.set(-.085,1.5,.215);
+  const eR=eL.clone();eR.position.x=.085;
+  const cheekMat=mat(0xffa08a);
+  const cL=new THREE.Mesh(new THREE.SphereGeometry(.05,8,8),cheekMat);cL.position.set(-.15,1.41,.19);cL.scale.z=.4;
+  const cR=cL.clone();cR.position.x=.15;
+  function limb(r,len,color){const pivot=new THREE.Group();const mesh=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,4,10),mat(color));mesh.position.y=-(len/2+r*.6);pivot.add(mesh);return pivot;}
+  const armL=limb(.075,.3,body);armL.position.set(-.32,1.14,0);
+  const armR=limb(.075,.3,body);armR.position.set(.32,1.14,0);
+  const legL=limb(.095,.34,pants);legL.position.set(-.13,.62,0);
+  const legR=limb(.095,.34,pants);legR.position.set(.13,.62,0);
+  g.add(torso,head,cap,eL,eR,cL,cR,armL,armR,legL,legR);
+  g.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+  g.userData={armL,armR,legL,legR,torso,head};
+  return g;
 }
-document.getElementById('stand').addEventListener('click', ()=>{
-  if(mySeat){ mySeat.taken = false; mySeat = null; }
-  camTarget = { pos:camHome.pos.clone(), look:camHome.look.clone() };
-  toast('일어났어요');
-});
-let speaking = null;
-document.getElementById('speak').addEventListener('click', ()=>{
-  const candidates = seats.filter(s=>s.taken);
-  speaking = candidates[Math.floor(Math.random()*candidates.length)] || null;
-  if(speaking) toast(`${speaking.name} 님 발언 중`);
+const player=makeAvatar();
+player.position.set(0,0,5.2); player.rotation.y=Math.PI; // face stage (-z) via model front +z rotated
+scene.add(player);
+const myLabel=makeLabel('태욱님'); myLabel.position.y=2.0; player.add(myLabel);
+
+// NPCs seated
+const npcColors={피클:0x58c98a,클로드:0xf2a65a,뮤즈:0x8a7ae0};
+seats.filter(s=>s.taken).forEach(s=>{
+  const npc=makeAvatar({body:npcColors[s.name]||0x888888});
+  npc.position.set(s.x,.18,s.z+.05); npc.rotation.y=Math.PI;
+  npc.userData.legL.rotation.x=-1.35; npc.userData.legR.rotation.x=-1.35;
+  npc.userData.armL.rotation.x=-.5; npc.userData.armR.rotation.x=-.5;
+  scene.add(npc); s.npc=npc;
+  const label=makeLabel(s.name,.85); label.position.set(s.x,1.95,s.z); scene.add(label); s.label=label;
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.42,.52,32),new THREE.MeshBasicMaterial({color:0xff7a59,transparent:true,opacity:0}));
+  ring.rotation.x=-Math.PI/2; ring.position.set(s.x,.02,s.z); scene.add(ring); s.ring=ring;
 });
 
-// quality auto-adjust
-let frames = 0, lastCheck = performance.now(), qualityLevel = 2;
-function adjustQuality(now){
-  frames++;
-  if(now - lastCheck < 2000) return;
-  const fps = frames * 1000 / (now - lastCheck);
-  frames = 0; lastCheck = now;
-  if(fps < 28 && qualityLevel > 0){
-    qualityLevel--;
-    renderer.setPixelRatio(qualityLevel === 1 ? Math.min(devicePixelRatio,1.5) : 1);
-    if(qualityLevel === 0){ renderer.shadowMap.enabled = false; scene.traverse(o=>{ if(o.material) o.material.needsUpdate = true; }); }
-    qualityEl.textContent = qualityLevel === 1 ? '품질 중간' : '품질 낮음';
-  } else if(fps > 55 && qualityLevel < 2){
-    qualityLevel++;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, qualityLevel === 2 ? 2 : 1.5));
-    qualityEl.textContent = qualityLevel === 2 ? '품질 높음' : '품질 중간';
+/* ---------- player physics / collision ---------- */
+const P={vel:new THREE.Vector3(),vy:0,grounded:true,seated:null,walkTo:null,faceYaw:Math.PI};
+const colliders=[]; // {x,z,r}
+seats.forEach(s=>colliders.push({x:s.x,z:s.z,r:.42,seat:s}));
+colliders.push({x:-2.6,z:-5.2,r:.55},{x:-4.4,z:-3.4,r:.4},{x:4.4,z:-3.4,r:.4});
+
+function groundHeight(x,z){
+  if(Math.abs(x)<STAGE.x&&z>STAGE.zMin&&z<STAGE.zMax)return STAGE.h;
+  if(Math.abs(x)<1&&z>=-3.25&&z<-2.55)return .25; // steps
+  return 0;
+}
+function collide(pos){
+  pos.x=THREE.MathUtils.clamp(pos.x,-BOUND.x,BOUND.x);
+  pos.z=THREE.MathUtils.clamp(pos.z,BOUND.zMin,BOUND.zMax);
+  // stage side: block entering from floor level (jump or steps to get up)
+  const gh=groundHeight(pos.x,pos.z);
+  if(gh===STAGE.h&&pos.y<STAGE.h-.18){
+    // push back out through nearest edge (front edge mostly)
+    pos.z=STAGE.zMax+.01;
+  }
+  for(const c of colliders){
+    if(P.seated&&c.seat===P.seated)continue;
+    if(P.walkTo&&c.seat===P.walkTo.seat)continue;
+    const dx=pos.x-c.x,dz=pos.z-c.z,d2=dx*dx+dz*dz,rr=c.r+.3;
+    if(d2<rr*rr&&d2>1e-6){const d=Math.sqrt(d2);pos.x=c.x+dx/d*rr;pos.z=c.z+dz/d*rr;}
   }
 }
 
-addEventListener('resize', ()=>{
-  camera.aspect = innerWidth/innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
+/* ---------- input ---------- */
+const keys={};
+addEventListener('keydown',e=>{
+  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+  keys[e.code]=true;
+  if(e.code==='Space')jump();
+});
+addEventListener('keyup',e=>keys[e.code]=false);
+
+const joy={x:0,y:0,id:null};
+const joyEl=document.getElementById('joy'),knob=document.getElementById('joyKnob');
+function joyMove(e){
+  const r=joyEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  let dx=(e.clientX-cx)/(r.width/2),dy=(e.clientY-cy)/(r.height/2);
+  const len=Math.hypot(dx,dy); if(len>1){dx/=len;dy/=len;}
+  joy.x=dx;joy.y=dy;
+  knob.style.transform=`translate(calc(-50% + ${dx*36}px),calc(-50% + ${dy*36}px))`;
+}
+joyEl.addEventListener('pointerdown',e=>{joy.id=e.pointerId;joyEl.setPointerCapture(e.pointerId);joyMove(e);});
+joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joy.id)joyMove(e);});
+const joyEnd=e=>{if(e.pointerId!==joy.id)return;joy.id=null;joy.x=joy.y=0;knob.style.transform='translate(-50%,-50%)';};
+joyEl.addEventListener('pointerup',joyEnd); joyEl.addEventListener('pointercancel',joyEnd);
+
+function jump(){
+  if(P.seated){stand();return;}
+  if(P.grounded){P.vy=6.8;P.grounded=false;}
+}
+document.getElementById('jump').addEventListener('pointerdown',e=>{e.preventDefault();jump();});
+
+/* camera orbit */
+let camYaw=0,camPitch=.42,camDist=6.2; // yaw 0 = camera behind player looking toward -z
+const camPos=new THREE.Vector3(0,4,11);
+let drag=null;
+renderer.domElement.addEventListener('pointerdown',e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0,t:performance.now()};});
+renderer.domElement.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  drag.moved+=Math.abs(dx)+Math.abs(dy); drag.x=e.clientX; drag.y=e.clientY;
+  camYaw-=dx*.005; camPitch=THREE.MathUtils.clamp(camPitch+dy*.004,.05,1.25);
+});
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const wasTap=drag.moved<14&&performance.now()-drag.t<450; drag=null;
+  if(wasTap)tapSeat(e);
+});
+renderer.domElement.addEventListener('wheel',e=>{camDist=THREE.MathUtils.clamp(camDist+e.deltaY*.01,3.2,10);},{passive:true});
+
+/* sitting */
+const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
+function tapSeat(e){
+  pointer.x=(e.clientX/innerWidth)*2-1; pointer.y=-(e.clientY/innerHeight)*2+1;
+  raycaster.setFromCamera(pointer,camera);
+  const hits=raycaster.intersectObjects(chairMeshes,true);
+  if(!hits.length)return;
+  const hit=hits[0]; let seat=null;
+  if(hit.object.userData.isSeatIM&&hit.instanceId!==undefined)seat=seats[hit.instanceId];
+  else{let o=hit.object;while(o&&!o.userData.seat)o=o.parent;seat=o?.userData.seat;}
+  if(!seat)return;
+  if(seat.taken&&seat!==P.seated){toast(`${seat.name} 님이 앉아 있어요`);return;}
+  if(seat===P.seated)return;
+  if(P.seated)stand(true);
+  P.walkTo={seat,x:seat.x,z:seat.z+.95}; // walk to front of chair, then sit
+  toast('좌석으로 이동해요');
+}
+function sit(seat){
+  P.seated=seat; seat.taken=true; seat.name='태욱님'; P.walkTo=null; P.vy=0;
+  player.position.set(seat.x,.18,seat.z+.05);
+  P.faceYaw=Math.PI; player.rotation.y=Math.PI;
+  const u=player.userData;
+  u.legL.rotation.x=u.legR.rotation.x=-1.35; u.armL.rotation.x=u.armR.rotation.x=-.5;
+  document.body.classList.add('seated');
+  camYaw=0; camPitch=.3; camDist=4.2;
+  toast('착석했어요. 일어나기/점프로 일어나요');
+}
+function stand(silent){
+  if(!P.seated)return;
+  const s=P.seated; s.taken=false; P.seated=null;
+  player.position.set(s.x,0,s.z+1.0);
+  const u=player.userData;
+  u.legL.rotation.x=u.legR.rotation.x=0; u.armL.rotation.x=u.armR.rotation.x=0;
+  document.body.classList.remove('seated');
+  if(!silent)toast('일어났어요');
+}
+document.getElementById('stand').addEventListener('click',()=>stand());
+let speaking=null;
+document.getElementById('speak').addEventListener('click',()=>{
+  const c=seats.filter(s=>s.taken&&s!==P.seated);
+  speaking=c[Math.floor(Math.random()*c.length)]||null;
+  if(speaking)toast(`${speaking.name} 님 발언 중`);
 });
 
-const clock = new THREE.Clock();
+/* ---------- quality auto-adjust ---------- */
+let frames=0,lastCheck=performance.now(),qualityLevel=2;
+function adjustQuality(now){
+  frames++; if(now-lastCheck<2000)return;
+  const fps=frames*1000/(now-lastCheck); frames=0; lastCheck=now;
+  if(fps<28&&qualityLevel>0){qualityLevel--;
+    renderer.setPixelRatio(qualityLevel===1?Math.min(devicePixelRatio,1.5):1);
+    if(qualityLevel===0){renderer.shadowMap.enabled=false;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true;});}
+    qualityEl.textContent=qualityLevel===1?'품질 중간':'품질 낮음';
+  }else if(fps>55&&qualityLevel<2){qualityLevel++;
+    renderer.setPixelRatio(Math.min(devicePixelRatio,qualityLevel===2?2:1.5));
+    qualityEl.textContent=qualityLevel===2?'품질 높음':'품질 중간';
+  }
+}
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+/* ---------- main loop ---------- */
+const clock=new THREE.Clock();
+let walkPhase=0;
 function animate(now){
   requestAnimationFrame(animate);
-  const t = clock.getElapsedTime();
-  camera.position.lerp(camTarget.pos, 0.045);
-  lookCurrent.lerp(camTarget.look, 0.045);
-  camera.lookAt(lookCurrent);
-  screenFace.material.emissiveIntensity = 0.5 + Math.sin(t*1.4)*0.12;
+  const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+
+  // input vector (camera-relative)
+  let ix=joy.x,iz=joy.y;
+  if(keys.KeyW||keys.ArrowUp)iz-=1;
+  if(keys.KeyS||keys.ArrowDown)iz+=1;
+  if(keys.KeyA||keys.ArrowLeft)ix-=1;
+  if(keys.KeyD||keys.ArrowRight)ix+=1;
+  const inputLen=Math.min(1,Math.hypot(ix,iz));
+  if(inputLen>.12)P.walkTo=null; // manual input cancels auto-walk
+
+  const SPEED=3.4;
+  let moveX=0,moveZ=0;
+  if(!P.seated){
+    if(P.walkTo){
+      const dx=P.walkTo.x-player.position.x,dz=P.walkTo.z-player.position.z,d=Math.hypot(dx,dz);
+      if(d<.18)sit(P.walkTo.seat);
+      else{moveX=dx/d;moveZ=dz/d;}
+    }else if(inputLen>.12){
+      const sin=Math.sin(camYaw),cos=Math.cos(camYaw);
+      // forward on ground = direction camera looks
+      moveX=(ix*cos-iz*sin); moveZ=(ix*sin+iz*cos);
+      const l=Math.hypot(moveX,moveZ); moveX/=l;moveZ/=l;
+      moveX*=inputLen;moveZ*=inputLen;
+    }
+    const targetVx=moveX*SPEED,targetVz=moveZ*SPEED;
+    const accel=P.grounded?10:3.5;
+    P.vel.x+=(targetVx-P.vel.x)*Math.min(1,accel*dt);
+    P.vel.z+=(targetVz-P.vel.z)*Math.min(1,accel*dt);
+    player.position.x+=P.vel.x*dt;
+    player.position.z+=P.vel.z*dt;
+    // gravity / jump / landing
+    const gh=groundHeight(player.position.x,player.position.z);
+    if(!P.grounded||player.position.y>gh+.001){
+      P.vy-=19*dt; player.position.y+=P.vy*dt;
+      if(player.position.y<=gh){player.position.y=gh;P.vy=0;P.grounded=true;}
+    }else{player.position.y=gh;P.grounded=true;}
+    collide(player.position);
+    // facing
+    const speed=Math.hypot(P.vel.x,P.vel.z);
+    if(speed>.25){
+      const targetYaw=Math.atan2(P.vel.x,P.vel.z);
+      let diff=targetYaw-P.faceYaw;
+      while(diff>Math.PI)diff-=Math.PI*2; while(diff<-Math.PI)diff+=Math.PI*2;
+      P.faceYaw+=diff*Math.min(1,12*dt);
+      player.rotation.y=P.faceYaw;
+    }
+    // walk animation
+    const u=player.userData;
+    if(!P.grounded){
+      u.armL.rotation.x+=(-2.6-u.armL.rotation.x)*8*dt;
+      u.armR.rotation.x+=(-2.6-u.armR.rotation.x)*8*dt;
+      u.legL.rotation.x+=(.5-u.legL.rotation.x)*8*dt;
+      u.legR.rotation.x+=(-.35-u.legR.rotation.x)*8*dt;
+    }else if(speed>.25){
+      walkPhase+=dt*speed*3.4;
+      const swing=Math.sin(walkPhase)*.75;
+      u.legL.rotation.x=swing;u.legR.rotation.x=-swing;
+      u.armL.rotation.x=-swing*.8;u.armR.rotation.x=swing*.8;
+      player.position.y=gh+Math.abs(Math.sin(walkPhase))*.05;
+    }else{
+      walkPhase=0;
+      [u.legL,u.legR,u.armL,u.armR].forEach(l=>l.rotation.x+=(0-l.rotation.x)*10*dt);
+      u.torso.position.y=.92+Math.sin(t*2)*.012; // idle breathing
+    }
+  }
+
+  // third-person follow camera
+  const focus=new THREE.Vector3(player.position.x,player.position.y+1.35,player.position.z);
+  const desired=new THREE.Vector3(
+    focus.x+Math.sin(camYaw)*Math.cos(camPitch)*camDist,
+    focus.y+Math.sin(camPitch)*camDist,
+    focus.z+Math.cos(camYaw)*Math.cos(camPitch)*camDist
+  );
+  desired.y=Math.max(desired.y,.5);
+  camPos.lerp(desired,1-Math.pow(.0001,dt)); // smooth, frame-rate independent
+  camera.position.copy(camPos);
+  camera.lookAt(focus);
+
+  screenFace.material.emissiveIntensity=.5+Math.sin(t*1.4)*.12;
   seats.forEach(s=>{
-    if(s.ring) s.ring.material.opacity = (speaking === s) ? 0.55 + Math.sin(t*6)*0.35 : Math.max(0, s.ring.material.opacity - 0.03);
-    if(s.label) s.label.position.y = 1.45 + Math.sin(t*1.8 + s.col)*0.03;
+    if(s.ring)s.ring.material.opacity=(speaking===s)?.55+Math.sin(t*6)*.35:Math.max(0,s.ring.material.opacity-.03);
+    if(s.npc)s.npc.position.y=.18+Math.sin(t*1.8+s.col)*.015;
   });
-  adjustQuality(now || performance.now());
-  renderer.render(scene, camera);
+  adjustQuality(now||performance.now());
+  renderer.render(scene,camera);
 }
 
-await Promise.all([buildChairs(), buildStageProps()]);
+await Promise.all([buildChairs(),buildStageProps()]);
 animate();
-toast('빈 좌석을 터치해보세요');
+toast('조이스틱으로 움직여보세요');
 </script>
 </body>
 </html>
