@@ -2,38 +2,41 @@
 // assets/podium.glb · assets/chair.glb · assets/spotlight.glb 를 강당 무대와 객석에 배치합니다.
 // 모델은 모두 높이 1.0 정규화 · Y-up · 바닥 원점(0,0,0)입니다.
 import * as THREE from './three.module.min.js';
-import { GLTFLoader } from './GLTFLoader.js?v=5';
+import { GLTFLoader } from './GLTFLoader.js?v=6';
 
 const loader = new GLTFLoader();
 const url = path => new URL(path, import.meta.url).href;
 const load = path => new Promise(resolve => loader.load(url(path), g => resolve(g.scene), undefined, () => resolve(null)));
 
 // 재질이 어두워 기본 밝기에서 묻히지 않도록 색을 살짝 끌어올립니다.
+function freshMaterial(src, gain = 1.35, tint = null) {
+  // GLTFLoader가 만든 원본 재질(노멀맵·금속도 맵 등)을 그대로 쓰면
+  // v72 씬(조명/톤매핑)에서 검게 나오는 경우가 있어, 베이스 텍스처만 쓰는 새 재질로 교체합니다.
+  const map = src?.map || null;
+  const m = new THREE.MeshStandardMaterial({
+    map,
+    color: new THREE.Color(gain, gain, gain),
+    roughness: 0.74,
+    metalness: 0.0,
+    emissive: map ? new THREE.Color(1, 1, 1) : new THREE.Color(0, 0, 0),
+    emissiveMap: map,
+    emissiveIntensity: map ? 0.22 : 0,
+    side: THREE.FrontSide
+  });
+  if (tint) m.color.multiply(new THREE.Color(tint[0], tint[1], tint[2]));
+  m.needsUpdate = true;
+  return m;
+}
+
 function brighten(root, gain = 1.35) {
   const info = [];
   root.traverse(o => {
     if (!o.isMesh) return;
     o.castShadow = true; o.receiveShadow = true;
-    const mats = Array.isArray(o.material) ? o.material : [o.material];
-    for (const m of mats) {
-      if (!m || !m.color || m.userData?.__hk2Bright) continue;
-      // 환경맵이 없는 씬에서는 금속도(metalness)가 높으면 검게 보이므로 완전한 비금속으로 다룹니다.
-      if ('metalness' in m) { m.metalness = 0; m.metalnessMap = null; }
-      if ('roughness' in m) { m.roughness = Math.max(m.roughness ?? 0.8, 0.62); m.roughnessMap = null; }
-      m.color.multiplyScalar(gain);
-      if (m.map) {
-        // 조명이 약한 무대 구석에서도 텍스처 색이 살아 있도록 약하게 자체 발광을 더합니다.
-        m.emissiveMap = m.map;
-        m.emissive.setRGB(1, 1, 1);
-        m.emissiveIntensity = 0.38;
-      } else if (m.emissive) {
-        m.emissive.copy(m.color).multiplyScalar(0.12);
-        m.emissiveIntensity = 0.7;
-      }
-      m.needsUpdate = true;
-      info.push({metalness:m.metalness, roughness:m.roughness, color:m.color.toArray(), emissive:m.emissive.toArray(), emissiveIntensity:m.emissiveIntensity, map: m.map ? [m.map.image?.width, m.map.image?.height, !!m.map.image] : null});
-      m.userData = { ...(m.userData || {}), __hk2Bright: true };
-    }
+    const src = Array.isArray(o.material) ? o.material[0] : o.material;
+    const m = freshMaterial(src, gain);
+    o.material = m;
+    info.push({ color: m.color.toArray(), emissiveIntensity: m.emissiveIntensity, map: m.map ? [m.map.image?.width, m.map.image?.height] : null });
   });
   return info;
 }
@@ -83,17 +86,8 @@ function instanceGLB(gltfScene, transforms, { castShadow = false, tint = null } 
   gltfScene.traverse(o => { if (o.isMesh) meshes.push(o); });
   const seatM = new THREE.Matrix4();
   for (const mesh of meshes) {
-    const material = Array.isArray(mesh.material)
-      ? mesh.material.map(m => m.clone())
-      : mesh.material.clone();
-    const list = Array.isArray(material) ? material : [material];
-    for (const m of list) {
-      if (tint && m.color) {
-        // 원본 albedo를 유지하면서 네이비 계열이 더 또렷하게 보이도록 색을 보정합니다.
-        m.color.multiply(new THREE.Color(tint[0], tint[1], tint[2]));
-      }
-      m.needsUpdate = true;
-    }
+    const src = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+    const material = freshMaterial(src, 1.35, tint || [1, 1, 1]);
     const inst = new THREE.InstancedMesh(mesh.geometry, material, transforms.length);
     const local = new THREE.Matrix4().multiplyMatrices(rootInverse, mesh.matrixWorld);
     const out = new THREE.Matrix4();
@@ -120,7 +114,7 @@ export async function mountHamkkeProps({ scene, seats, floorAt, centreZ, mat, is
   // ---------- 1) 강단 · 연설대 (podium.glb) ----------
   const podiumGLB = await load('./assets/podium.glb');
   const podium = podiumGLB || fallbackPodium(mat);
-  const dbgPodium = brighten(podium, podiumGLB ? 1.9 : 1);
+  const dbgPodium = brighten(podium, 1.55);
   const podiumScale = 1.2; // 연설대 높이 1.2m
   const podBaseY = fitHeight(podium, podiumScale);
   podium.position.set(-1.25, 0.12 + podBaseY, -14.55);
@@ -141,7 +135,7 @@ export async function mountHamkkeProps({ scene, seats, floorAt, centreZ, mat, is
   const stands = [[-8.4, -14.25, 3.05, -0.34], [8.4, -14.25, 3.05, -0.34]];
   stands.forEach(([x, z, h, tilt], index) => {
     const stand = spotlightGLB ? spotlightGLB.clone(true) : fallbackSpotlight(mat);
-    if (spotlightGLB) brighten(stand, 2.6);
+    if (spotlightGLB) brighten(stand, 2.0);
     const baseY = fitHeight(stand, h);
     stand.position.set(x, 0.12 + baseY, z);
     // 무대 안쪽(연설대 방향)으로 살짝 돌립니다.

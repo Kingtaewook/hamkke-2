@@ -13,7 +13,7 @@ let clayTick=0;
 import {centreZ} from './auditorium.js';
 import {installSchoolyard} from './schoolyard.js';
 import {installSocial} from './scene-social.js';
-import {mountHamkkeProps} from './prop-assets.js?v=5';
+import {mountHamkkeProps} from './prop-assets.js?v=6';
 const presenterX = -13;
 const screenCentreY = 10.4;
 const screenWidth = 17.6;
