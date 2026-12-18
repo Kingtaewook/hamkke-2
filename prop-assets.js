@@ -2,7 +2,7 @@
 // assets/podium.glb · assets/chair.glb · assets/spotlight.glb 를 강당 무대와 객석에 배치합니다.
 // 모델은 모두 높이 1.0 정규화 · Y-up · 바닥 원점(0,0,0)입니다.
 import * as THREE from './three.module.min.js';
-import { GLTFLoader } from './GLTFLoader.js?v=4';
+import { GLTFLoader } from './GLTFLoader.js?v=5';
 
 const loader = new GLTFLoader();
 const url = path => new URL(path, import.meta.url).href;
@@ -10,25 +10,34 @@ const load = path => new Promise(resolve => loader.load(url(path), g => resolve(
 
 // 재질이 어두워 기본 밝기에서 묻히지 않도록 색을 살짝 끌어올립니다.
 function brighten(root, gain = 1.35) {
+  const info = [];
   root.traverse(o => {
     if (!o.isMesh) return;
     o.castShadow = true; o.receiveShadow = true;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const m of mats) {
       if (!m || !m.color || m.userData?.__hk2Bright) continue;
-      // 환경맵이 없는 씬에서는 금속도(metalness)가 높으면 검게 보이므로 비금속 위주로 낮춥니다.
-      if ('metalness' in m) m.metalness = Math.min(m.metalness ?? 0, 0.12);
-      if ('roughness' in m) m.roughness = Math.max(m.roughness ?? 0.8, 0.55);
+      // 환경맵이 없는 씬에서는 금속도(metalness)가 높으면 검게 보이므로 완전한 비금속으로 다룹니다.
+      if ('metalness' in m) { m.metalness = 0; m.metalnessMap = null; }
+      if ('roughness' in m) { m.roughness = Math.max(m.roughness ?? 0.8, 0.62); m.roughnessMap = null; }
       m.color.multiplyScalar(gain);
-      if (m.emissive) {
+      if (m.map) {
+        // 조명이 약한 무대 구석에서도 텍스처 색이 살아 있도록 약하게 자체 발광을 더합니다.
+        m.emissiveMap = m.map;
+        m.emissive.setRGB(1, 1, 1);
+        m.emissiveIntensity = 0.38;
+      } else if (m.emissive) {
         m.emissive.copy(m.color).multiplyScalar(0.12);
         m.emissiveIntensity = 0.7;
       }
-      m.userData = { ...(m.userData || {}), __hk2Bright: true };
       m.needsUpdate = true;
+      info.push({metalness:m.metalness, roughness:m.roughness, color:m.color.toArray(), emissive:m.emissive.toArray(), emissiveIntensity:m.emissiveIntensity, map: m.map ? [m.map.image?.width, m.map.image?.height, !!m.map.image] : null});
+      m.userData = { ...(m.userData || {}), __hk2Bright: true };
     }
   });
+  return info;
 }
+
 function fitHeight(obj, height) {
   const box = new THREE.Box3().setFromObject(obj);
   const size = box.getSize(new THREE.Vector3());
@@ -111,7 +120,7 @@ export async function mountHamkkeProps({ scene, seats, floorAt, centreZ, mat, is
   // ---------- 1) 강단 · 연설대 (podium.glb) ----------
   const podiumGLB = await load('./assets/podium.glb');
   const podium = podiumGLB || fallbackPodium(mat);
-  brighten(podium, podiumGLB ? 1.6 : 1);
+  const dbgPodium = brighten(podium, podiumGLB ? 1.9 : 1);
   const podiumScale = 1.2; // 연설대 높이 1.2m
   const podBaseY = fitHeight(podium, podiumScale);
   podium.position.set(-1.25, 0.12 + podBaseY, -14.55);
@@ -132,7 +141,7 @@ export async function mountHamkkeProps({ scene, seats, floorAt, centreZ, mat, is
   const stands = [[-8.4, -14.25, 3.05, -0.34], [8.4, -14.25, 3.05, -0.34]];
   stands.forEach(([x, z, h, tilt], index) => {
     const stand = spotlightGLB ? spotlightGLB.clone(true) : fallbackSpotlight(mat);
-    if (spotlightGLB) brighten(stand, 2.1);
+    if (spotlightGLB) brighten(stand, 2.6);
     const baseY = fitHeight(stand, h);
     stand.position.set(x, 0.12 + baseY, z);
     // 무대 안쪽(연설대 방향)으로 살짝 돌립니다.
@@ -145,6 +154,7 @@ export async function mountHamkkeProps({ scene, seats, floorAt, centreZ, mat, is
     scene.add(beam, beam.target);
   });
 
+  window.__hk2Props = { podium: {loaded: !!podiumGLB, mats: dbgPodium} };
   // ---------- 3) 객석 의자 (chair.glb) ----------
   // 모바일은 맨 앞 1개 단(10석), 데스크톱은 앞 2개 단(20석)을 고퀄 GLB 의자로 사용합니다.
   // 나머지 뒤쪽 단은 가벼운 클레이 의자(기존 finishChapel)가 그대로 담당합니다.
@@ -165,12 +175,13 @@ export async function mountHamkkeProps({ scene, seats, floorAt, centreZ, mat, is
     // 앞 단은 그림자도 드리우고, 둘째 단은 성능을 위해 그림자 생략
     const row0 = transforms.filter((_, i) => frontSeats[i].row === 0);
     if (row0.length) {
-      const front = instanceGLB(chairGLB, row0, { castShadow: true, tint: [1.18, 1.18, 1.2] });
+      window.__hk2Props.chairLoaded = true;
+    const front = instanceGLB(chairGLB, row0, { castShadow: true, tint: [1.35, 1.35, 1.45] });
       scene.add(front);
     }
     const rest = transforms.filter((_, i) => frontSeats[i].row !== 0);
     if (rest.length) {
-      const back = instanceGLB(chairGLB, rest, { castShadow: false, tint: [1.18, 1.18, 1.2] });
+      const back = instanceGLB(chairGLB, rest, { castShadow: false, tint: [1.35, 1.35, 1.45] });
       scene.add(back);
     }
   } else {
