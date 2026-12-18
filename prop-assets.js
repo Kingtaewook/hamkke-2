@@ -2,7 +2,7 @@
 // assets/podium.glb · assets/chair.glb · assets/spotlight.glb 를 강당 무대와 객석에 배치합니다.
 // 모델은 모두 높이 1.0 정규화 · Y-up · 바닥 원점(0,0,0)입니다.
 import * as THREE from './three.module.min.js';
-import { GLTFLoader } from './GLTFLoader.js?v=6';
+import { GLTFLoader } from './GLTFLoader.js?v=7';
 
 const loader = new GLTFLoader();
 const url = path => new URL(path, import.meta.url).href;
@@ -20,7 +20,7 @@ function freshMaterial(src, gain = 1.35, tint = null) {
     metalness: 0.0,
     emissive: map ? new THREE.Color(1, 1, 1) : new THREE.Color(0, 0, 0),
     emissiveMap: map,
-    emissiveIntensity: map ? 0.22 : 0,
+    emissiveIntensity: map ? 0.14 : 0,
     side: THREE.FrontSide
   });
   if (tint) m.color.multiply(new THREE.Color(tint[0], tint[1], tint[2]));
@@ -87,7 +87,7 @@ function instanceGLB(gltfScene, transforms, { castShadow = false, tint = null } 
   const seatM = new THREE.Matrix4();
   for (const mesh of meshes) {
     const src = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-    const material = freshMaterial(src, 1.35, tint || [1, 1, 1]);
+    const material = freshMaterial(src, 1.22, tint || [1, 1, 1]);
     const inst = new THREE.InstancedMesh(mesh.geometry, material, transforms.length);
     const local = new THREE.Matrix4().multiplyMatrices(rootInverse, mesh.matrixWorld);
     const out = new THREE.Matrix4();
@@ -114,28 +114,28 @@ export async function mountHamkkeProps({ scene, seats, floorAt, centreZ, mat, is
   // ---------- 1) 강단 · 연설대 (podium.glb) ----------
   const podiumGLB = await load('./assets/podium.glb');
   const podium = podiumGLB || fallbackPodium(mat);
-  const dbgPodium = brighten(podium, 1.55);
-  const podiumScale = 1.2; // 연설대 높이 1.2m
+  const dbgPodium = brighten(podium, 1.3);
+  const podiumScale = 1.32; // 연설대 높이 1.32m
   const podBaseY = fitHeight(podium, podiumScale);
-  podium.position.set(-1.25, 0.12 + podBaseY, -14.55);
+  podium.position.set(0, 0.12 + podBaseY, -15.25);
   podium.rotation.y = 0; // 모델 기본 정면(+Z)이 객석을 향함
   scene.add(podium);
 
   // 연설대 전용 따뜻한 스포트라이트
   const podiumSpot = new THREE.SpotLight(0xffe4b8, 170, 26, 0.36, 0.7, 2);
-  podiumSpot.position.set(-1.25, 12.5, -8.5);
-  podiumSpot.target.position.set(-1.25, 1.0, -14.55);
+  podiumSpot.position.set(0, 12.5, -9.5);
+  podiumSpot.target.position.set(0, 1.1, -15.25);
   scene.add(podiumSpot, podiumSpot.target);
   const podiumGlow = new THREE.PointLight(0xffd9a0, 22, 9, 2);
-  podiumGlow.position.set(-1.25, 2.0, -12.6);
+  podiumGlow.position.set(0, 2.2, -13.4);
   scene.add(podiumGlow);
 
   // ---------- 2) 무대 조명 스탠드 (spotlight.glb) ----------
   const spotlightGLB = await load('./assets/spotlight.glb');
-  const stands = [[-8.4, -14.25, 3.05, -0.34], [8.4, -14.25, 3.05, -0.34]];
+  const stands = [[-8.8, -14.7, 3.4, -0.34], [8.8, -14.7, 3.4, -0.34]];
   stands.forEach(([x, z, h, tilt], index) => {
     const stand = spotlightGLB ? spotlightGLB.clone(true) : fallbackSpotlight(mat);
-    if (spotlightGLB) brighten(stand, 2.0);
+    if (spotlightGLB) brighten(stand, 1.65);
     const baseY = fitHeight(stand, h);
     stand.position.set(x, 0.12 + baseY, z);
     // 무대 안쪽(연설대 방향)으로 살짝 돌립니다.
@@ -144,7 +144,7 @@ export async function mountHamkkeProps({ scene, seats, floorAt, centreZ, mat, is
     // 실제 빛줄기: 연설대 쪽을 향하는 부드러운 스포트
     const beam = new THREE.SpotLight(0xffdca6, 110, 20, 0.42, 0.75, 2);
     beam.position.set(x * 0.72, h + 0.1, z + 0.2);
-    beam.target.position.set(x * 0.08, 0.8, -14.4);
+    beam.target.position.set(x * 0.04, 0.9, -15.1);
     scene.add(beam, beam.target);
   });
 
@@ -170,12 +170,12 @@ export async function mountHamkkeProps({ scene, seats, floorAt, centreZ, mat, is
     const row0 = transforms.filter((_, i) => frontSeats[i].row === 0);
     if (row0.length) {
       window.__hk2Props.chairLoaded = true;
-    const front = instanceGLB(chairGLB, row0, { castShadow: true, tint: [1.35, 1.35, 1.45] });
+    const front = instanceGLB(chairGLB, row0, { castShadow: true, tint: [1, 1, 1.1] });
       scene.add(front);
     }
     const rest = transforms.filter((_, i) => frontSeats[i].row !== 0);
     if (rest.length) {
-      const back = instanceGLB(chairGLB, rest, { castShadow: false, tint: [1.35, 1.35, 1.45] });
+      const back = instanceGLB(chairGLB, rest, { castShadow: false, tint: [1, 1, 1.1] });
       scene.add(back);
     }
   } else {
