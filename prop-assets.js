@@ -2,7 +2,7 @@
 // assets/podium.glb · assets/chair.glb · assets/spotlight.glb 를 강당 무대와 객석에 배치합니다.
 // 모델은 모두 높이 1.0 정규화 · Y-up · 바닥 원점(0,0,0)입니다.
 import * as THREE from './three.module.min.js';
-import { GLTFLoader } from './GLTFLoader.js';
+import { GLTFLoader } from './GLTFLoader.js?v=3';
 
 const loader = new GLTFLoader();
 const url = path => new URL(path, import.meta.url).href;
