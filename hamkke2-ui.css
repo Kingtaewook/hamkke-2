@@ -118,7 +118,7 @@ body{font-family:"Noto Sans KR",system-ui,-apple-system,sans-serif}
   background:rgba(243,223,184,.08); border:1px solid var(--hk2-line);
 }
 #lobby .hk2-lobby-hero{
-  position:relative; z-index:1; flex:0 1 400px; max-width:400px;
+  position:relative; z-index:1; flex:0 1 400px; max-width:400px; height:auto !important;
   display:flex; flex-direction:column; gap:12px; pointer-events:none;
 }
 #lobby .hk2-hero-card{

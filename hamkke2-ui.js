@@ -25,7 +25,7 @@
       if (note) note.before(chips); else card.append(chips);
     }
     if (!lobby.querySelector('.hk2-lobby-hero')) {
-      const hero = document.createElement('aside');
+      const hero = document.createElement('div');
       hero.className = 'hk2-lobby-hero';
       hero.setAttribute('aria-hidden', 'true');
       hero.innerHTML = `
@@ -96,7 +96,7 @@
       </div>`;
 
     /* ---------- 도구 드로어 ---------- */
-    const drawer = document.createElement('aside');
+    const drawer = document.createElement('div');
     drawer.id = 'hk2Drawer';
     drawer.setAttribute('aria-label', '강당 도구');
     drawer.innerHTML = `
@@ -276,7 +276,12 @@
     });
 
     // 입장(둘러보기 포함) 시 채팅·도크 상태 동기화
-    window.addEventListener('hall-enter', () => setTimeout(() => { syncChat(); syncMic(); }, 60));
+    window.addEventListener('hall-enter', () => setTimeout(() => {
+      // 첫 화면이 복잡하지 않도록 채팅은 접어 두고, 하단 독으로 열 수 있게 합니다.
+      if (typeof window.setChatCollapsed === 'function' && aside) window.setChatCollapsed(true, false);
+      closeDrawer(); closeSheet();
+      syncChat(); syncMic();
+    }, 80));
     // 드로어의 버튼 문구 동기화(시야 버튼 라벨은 역할마다 바뀜)
     const watchBtn = drawer.querySelector('[data-tool="watchPlace"]');
     if (watchBtn) window.addEventListener('hall-enter', () => {
