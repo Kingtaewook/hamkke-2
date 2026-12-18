@@ -1,0 +1,36 @@
+#lobby {
+  min-height:100dvh; height:auto; padding:clamp(28px,6vh,70px) 24px;
+  color:#fff0d9; background:#392619 linear-gradient(#21160db0,#1e130eb8);
+  position:relative;isolation:isolate;overflow:hidden;
+}
+#lobby::before {content:"";position:absolute;inset:-12% -7%;z-index:-1;pointer-events:none;
+  background:linear-gradient(180deg,#392d2260,#30251ec9),url('./together-hall-welcome.jpg') center / cover no-repeat;
+}
+#lobby .card {width:min(100%,355px);max-width:none;padding:0;text-align:center;background:none;box-shadow:none;border:0}
+#lobby .eyebrow {font-size:11px;letter-spacing:.32em;color:#ead3ad;margin:0 0 14px}
+#lobby h1 {font:500 clamp(38px,7vw,60px)/1.3 'Nanum Myeongjo','Batang',serif;letter-spacing:.035em;word-break:keep-all;color:#fff2dd}
+#lobbyDesc {margin:16px 0 30px;color:#e9dbc7;line-height:1.8;text-wrap:balance}
+#lobby .field {text-align:left;margin:12px 0}
+#lobby label {color:#efdeca;font-size:13px;margin:0 0 6px 12px}
+#lobby input {width:100%;background:#22171094;border:1px solid #cbb18b99;padding:12px 18px;color:#fff6e9;border-radius:24px;font:inherit;font-size:16px}
+#lobby input::placeholder {color:#cbbba7}
+#lobby input:focus-visible,#lobby button:focus-visible {outline:2px solid #ffdc97;outline-offset:3px}
+#lobby .primary {display:block;width:110px!important;height:110px;border-radius:50%;border:1px solid #d3ab70bb;background:radial-gradient(circle at 40% 26%,#b08b514f,#53391f80);box-shadow:0 0 0 9px #cea4660a,0 0 30px #e2ad5435,inset 0 0 22px #eabd6e28;color:#fff1dc;font:500 18px 'Batang',serif;margin:24px auto 14px;padding:6px}
+#lobby .entryLabel {display:block;font:700 19px/1.45 'Nanum Myeongjo','Batang',serif;letter-spacing:.045em;white-space:nowrap;text-align:center}
+#lobby .hint {color:#dbc9af;font-size:12px}
+#lobby .tourBtn {width:auto;margin:15px auto 0;padding:8px 12px;border:0;border-bottom:1px solid #bba48277;background:none;border-radius:0;color:#f4e3ca}
+#lobbyErr:empty {display:none}
+#movementPad,#mobileTools {display:none}
+@media(pointer:coarse),(max-width:700px){
+  #movementPad {position:absolute;left:max(16px,env(safe-area-inset-left));bottom:var(--pad-bottom,154px);z-index:8;display:block;pointer-events:none}
+  #joystick {width:clamp(80px,23vw,108px);aspect-ratio:1;border-radius:50%;border:1px solid #f1dfc077;background:#4b311b58;backdrop-filter:blur(4px);display:grid;place-items:center;touch-action:none;pointer-events:auto;user-select:none}
+  #joystick i {width:42%;aspect-ratio:1;border-radius:50%;background:#f2dfc9a8;border:1px solid #fff2dd91;pointer-events:none}
+  #movementHint {position:absolute;bottom:calc(100% + 8px);left:0;white-space:nowrap;border-radius:20px;background:#33241ae3;color:#fff1da;font-size:11px;padding:7px 10px}
+  #mobileTools {display:block;position:absolute;top:12px;right:12px;z-index:9;border-radius:22px;color:#fff3dd;background:#3f2c20df;border:1px solid #ddc49b88;padding:9px 14px}
+  .stage:not(.toolsOpen) :is(.worldTools,#micMeter,#presencePanel) {display:none}
+  .toolsOpen .worldTop {top:50px}
+  .stage .worldTop {pointer-events:none}
+  .stage .worldTools {pointer-events:auto}
+  #room aside,.stage>.controls,#tourNotice {background:#38291fee;border-color:#b99e7666}
+  #world canvas {touch-action:none}
+}

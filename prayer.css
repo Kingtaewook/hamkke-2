@@ -1,0 +1,11 @@
+#prayerTab,#prayerPanel{position:absolute;right:12px;top:52px;z-index:12;color:#fff1d8;border:1px solid #827259;background:#28251ef5}
+#prayerTab{border-radius:22px;padding:7px 15px}
+#prayerPanel{top:94px;width:min(330px,calc(100% - 24px));max-height:calc(100% - 180px);overflow:auto;border-radius:16px;padding:15px;box-shadow:0 8px 30px #17130d55}
+#prayerPanel[hidden],#prayerForm[hidden]{display:none}
+.prayerHead{display:flex;justify-content:space-between;align-items:center}
+#prayerPanel button{padding:6px 10px;border:1px solid #786b52;font-size:12px}
+#prayerForm{display:grid;gap:7px;margin-top:12px}
+#prayerForm textarea{width:100%;color:#fff3dc;background:#201f1c;border:1px solid #84765e;border-radius:8px;padding:9px;font:inherit}
+#prayerRows article{padding-top:12px;margin-top:12px;border-top:1px solid #655a49}
+#prayerRows p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#prayerRows small{color:#e6d2ac;margin-right:8px}

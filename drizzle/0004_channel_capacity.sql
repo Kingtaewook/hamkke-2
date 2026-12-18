@@ -1,0 +1,1 @@
+ALTER TABLE channel_presence ADD COLUMN capacity INTEGER NOT NULL DEFAULT 50;

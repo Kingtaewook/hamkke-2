@@ -1,0 +1,163 @@
+/* 함께하장 공통 게임 UI 테마
+   상단바·하단바·사이드 레일·메뉴 창·대화상자·버튼·입력칸을 하나의 클레이 게임 스타일로 맞춥니다.
+   레이아웃(위치·크기)은 건드리지 않고 색·테두리·그림자·모서리·글꼴만 덮어씁니다. 마지막에 불러와야 합니다. */
+:root{
+  --g-ink:#fff4e9;--g-muted:#e7d3d8;--g-dim:#bfa9b6;
+  --g-panel:linear-gradient(180deg,#43304ef5 0%,#2e2137f7 100%);
+  --g-panel-solid:#33253d;
+  --g-edge:#ffdcc066;--g-edge-strong:#ffe3c9b3;
+  --g-drop:0 5px 0 #1b1222,0 16px 36px #12091a8c;
+  --g-inset:inset 0 1px 0 #ffffff26,inset 0 -2px 0 #00000026;
+  --g-key:linear-gradient(180deg,#5b4468 0%,#45324f 100%);
+  --g-key-drop:0 3px 0 #22162b;
+  --g-hot:linear-gradient(180deg,#ffd98a 0%,#ffa877 100%);
+  --g-hot-drop:0 3px 0 #b85d43;
+  --g-hot-ink:#41262f;
+  --g-teal:linear-gradient(180deg,#8fe0c8 0%,#58b9a3 100%);
+  --g-danger:linear-gradient(180deg,#ff9b9b 0%,#e8606f 100%);
+  --g-radius:22px;--g-radius-sm:14px;
+  --g-font:"Noto Sans KR",system-ui,-apple-system,sans-serif;
+}
+
+/* ---------- 상단 HUD ---------- */
+#room>header{
+  background:var(--g-panel)!important;border:0!important;border-bottom:2px solid var(--g-edge)!important;
+  box-shadow:0 4px 0 #1b1222,0 10px 26px #12091a66;color:var(--g-ink);font-family:var(--g-font);
+}
+#room>header .title{font-weight:800;letter-spacing:-.4px;color:var(--g-ink);text-shadow:0 2px 0 #1b1222}
+#room>header :is(.badge,.roleBadge,.viewers,#viewerCount){
+  background:var(--g-key)!important;border:2px solid var(--g-edge)!important;border-radius:999px!important;
+  box-shadow:var(--g-key-drop),var(--g-inset);color:var(--g-ink)!important;font-weight:700;padding:5px 12px;
+}
+#room>header .roleBadge{background:var(--g-hot)!important;color:var(--g-hot-ink)!important;box-shadow:var(--g-hot-drop),var(--g-inset)}
+#room>header .badge .dot{box-shadow:0 0 0 3px #ffffff22}
+
+/* ---------- 하단바 · 관리자 레일 ---------- */
+#meetingBar,#adminRail{
+  background:var(--g-panel)!important;border:2px solid var(--g-edge)!important;border-radius:var(--g-radius)!important;
+  box-shadow:var(--g-drop),var(--g-inset)!important;padding:7px!important;gap:6px!important;
+}
+#meetingBar button,#adminRail button{
+  background:var(--g-key)!important;border:2px solid #ffffff14!important;border-radius:16px!important;
+  box-shadow:var(--g-key-drop),var(--g-inset)!important;color:var(--g-ink)!important;font-family:var(--g-font);font-weight:700!important;
+  transition:transform .08s ease,box-shadow .08s ease,filter .15s ease;
+}
+#meetingBar button:hover,#adminRail button:hover{filter:brightness(1.12)}
+#meetingBar button:active,#adminRail button:active{transform:translateY(3px);box-shadow:0 0 0 #22162b,var(--g-inset)!important}
+#meetingBar button[aria-expanded=true],#meetingBar button[aria-pressed=true],#adminRail button[aria-expanded=true],#adminRail button[aria-pressed=true]{
+  background:var(--g-hot)!important;color:var(--g-hot-ink)!important;box-shadow:var(--g-hot-drop),var(--g-inset)!important;border-color:#fff1d6!important;
+}
+#meetingBar button img,#adminRail button img,#meetingBar button svg,#adminRail button svg{filter:drop-shadow(0 2px 0 #0000004d)}
+
+/* ---------- 메뉴 창 · 패널 · 대화상자 ---------- */
+.meetingPane,.devicePanel,.comboPanel,#prayerPanel,#channelAlert,#audienceMonitor,
+dialog:not(.pwaInstallGuide){
+  background:var(--g-panel)!important;border:2px solid var(--g-edge)!important;border-radius:var(--g-radius)!important;
+  box-shadow:var(--g-drop),var(--g-inset)!important;color:var(--g-ink)!important;font-family:var(--g-font);
+}
+dialog:not(.pwaInstallGuide)::backdrop{background:#170d1dbf;backdrop-filter:blur(3px)}
+:is(.meetingPane,.devicePanel,.comboPanel,#prayerPanel,dialog) :is(h2,h3,strong,summary){color:var(--g-ink);letter-spacing:-.3px}
+:is(.meetingPane,.devicePanel,.comboPanel,dialog) :is(h2,h3){font-weight:800;text-shadow:0 2px 0 #1b1222}
+:is(.meetingPane,.devicePanel,.comboPanel,#prayerPanel,dialog) :is(small,.hint,p,label){color:var(--g-muted)}
+:is(.meetingPane,.devicePanel,.comboPanel,dialog) :is(hr,section){border-color:#ffdcc026!important}
+.meetingPane header,dialog .dialogHead,#prayerPanel .prayerHead{border-bottom:2px dashed #ffdcc033;padding-bottom:10px}
+
+/* 접히는 묶음(details) → 게임 탭 */
+:is(.meetingPane,.devicePanel,.comboPanel,dialog) details{
+  background:#ffffff0d;border:2px solid #ffdcc02e!important;border-radius:var(--g-radius-sm)!important;margin:8px 0;overflow:hidden;
+}
+:is(.meetingPane,.devicePanel,.comboPanel,dialog) details>summary{
+  font-weight:800;padding:11px 14px;cursor:pointer;background:var(--g-key);box-shadow:var(--g-inset);list-style-position:inside;
+}
+:is(.meetingPane,.devicePanel,.comboPanel,dialog) details[open]>summary{background:var(--g-hot);color:var(--g-hot-ink)}
+
+/* ---------- 버튼 공통 ---------- */
+:is(.meetingPane,.devicePanel,.comboPanel,.deviceTools,#prayerPanel,#channelAlert,dialog:not(.pwaInstallGuide)) button,
+#prayerTab,#seatLaptop,#roomTransfer>summary{
+  background:var(--g-key)!important;color:var(--g-ink)!important;border:2px solid #ffffff1a!important;border-radius:var(--g-radius-sm)!important;
+  box-shadow:var(--g-key-drop),var(--g-inset)!important;font-family:var(--g-font);font-weight:700;
+  transition:transform .08s ease,box-shadow .08s ease,filter .15s ease;
+}
+:is(.meetingPane,.devicePanel,.comboPanel,.deviceTools,#prayerPanel,#channelAlert,dialog:not(.pwaInstallGuide)) button:hover,#prayerTab:hover,#seatLaptop:hover{filter:brightness(1.12)}
+:is(.meetingPane,.devicePanel,.comboPanel,.deviceTools,#prayerPanel,#channelAlert,dialog:not(.pwaInstallGuide)) button:active,#prayerTab:active,#seatLaptop:active{transform:translateY(3px);box-shadow:0 0 0 transparent,var(--g-inset)!important}
+:is(.meetingPane,.devicePanel,.comboPanel,dialog) button:disabled{opacity:.45;filter:grayscale(.4);transform:none}
+/* 주요 동작 · 선택됨 */
+:is(.meetingPane,.devicePanel,.comboPanel,.deviceTools,#prayerPanel,dialog:not(.pwaInstallGuide)) :is(button.primary,button.selected,button[aria-pressed=true],button[aria-selected=true],button[type=submit],#avatarSave,.versePrimary),
+#prayerForm>button,#prayerTab[aria-expanded=true]{
+  background:var(--g-hot)!important;color:var(--g-hot-ink)!important;border-color:#fff1d6!important;box-shadow:var(--g-hot-drop),var(--g-inset)!important;
+}
+/* 닫기 · 위험 동작 */
+:is(.meetingPane,dialog) :is(button.danger,button[data-danger],#endBtn,#leaveBtn){background:var(--g-danger)!important;color:#fff!important;box-shadow:0 3px 0 #8f2f3d,var(--g-inset)!important}
+:is(.meetingPane,dialog) header button,dialog .dialogHead button,#prayerClose{border-radius:999px!important;min-width:40px}
+
+/* ---------- 입력칸 ---------- */
+:is(.meetingPane,.devicePanel,.comboPanel,#prayerPanel,dialog:not(.pwaInstallGuide)) :is(input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]),textarea,select){
+  background:#fff7ef!important;color:#3c2a37!important;border:2px solid #f1d5c4!important;border-radius:var(--g-radius-sm)!important;
+  box-shadow:inset 0 3px 0 #e9cbbb66!important;font-family:var(--g-font);
+}
+:is(.meetingPane,.devicePanel,.comboPanel,#prayerPanel,dialog) :is(input,textarea,select):focus-visible{outline:3px solid #ffd98a;outline-offset:2px}
+:is(.meetingPane,.devicePanel,.comboPanel,dialog) input[type=range]{accent-color:#ffa877}
+:is(.meetingPane,.devicePanel,.comboPanel,dialog) input[type=checkbox],:is(.meetingPane,dialog) input[type=radio]{accent-color:#ffa877}
+
+/* ---------- 캐릭터 꾸미기 카드 ---------- */
+#staffPanel .officeChoices button{border-radius:18px!important;padding:12px!important}
+#staffPanel .officeChoices button.selected{transform:translateY(-1px)}
+#staffPanel .swatch{border:3px solid #ffffff33!important;box-shadow:0 3px 0 #1b1222!important}
+#staffPanel .swatch.selected{outline:3px solid #ffd98a!important;outline-offset:2px}
+#staffPanel .avatarPreview{border:2px solid var(--g-edge)!important;border-radius:var(--g-radius)!important;box-shadow:var(--g-inset)}
+
+/* ---------- 알림 ---------- */
+#toast{
+  background:var(--g-hot)!important;color:var(--g-hot-ink)!important;border:2px solid #fff1d6!important;border-radius:999px!important;
+  box-shadow:var(--g-hot-drop),0 12px 30px #12091a80!important;font-weight:800;font-family:var(--g-font);
+}
+#prayerTab,#seatLaptop{border-radius:999px!important;padding:9px 16px!important}
+
+/* ---------- 스크롤바 ---------- */
+:is(.meetingPane,.devicePanel,.comboPanel,#prayerPanel,dialog) ::-webkit-scrollbar{width:10px}
+:is(.meetingPane,.devicePanel,.comboPanel,#prayerPanel,dialog) ::-webkit-scrollbar-thumb{background:#ffdcc055;border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+
+@media (prefers-reduced-motion:reduce){
+  #meetingBar button,#adminRail button,:is(.meetingPane,dialog) button{transition:none}
+}
+
+/* 파일 선택처럼 버튼 모양을 한 라벨 */
+dialog label[for=avatarFaceFile],dialog .facePhotoOptions label{
+  display:inline-block;background:var(--g-key)!important;color:var(--g-ink)!important;border:2px solid #ffffff1a!important;
+  border-radius:var(--g-radius-sm)!important;box-shadow:var(--g-key-drop),var(--g-inset)!important;font-weight:700;padding:9px 14px;cursor:pointer;
+}
+
+/* 휴대폰 이동 패드 · 점프 */
+#movementHint{background:var(--g-panel)!important;color:var(--g-ink)!important;border:2px solid var(--g-edge)!important;border-radius:999px!important;box-shadow:var(--g-key-drop)!important;font-weight:700}
+#joystick{background:radial-gradient(circle at 50% 40%,#5b4468cc,#2e2137e6)!important;border:3px solid var(--g-edge)!important;box-shadow:var(--g-drop),var(--g-inset)!important}
+#joystick i{background:var(--g-hot)!important;box-shadow:var(--g-hot-drop),var(--g-inset)!important;border:2px solid #fff1d6!important}
+#sceneJump,button[data-sc=jump]{background:var(--g-hot)!important;color:var(--g-hot-ink)!important;border:2px solid #fff1d6!important;box-shadow:var(--g-hot-drop),var(--g-inset)!important;font-weight:800}
+
+/* 관리자·강연자 객석 이동 버튼 */
+#roleSeatBar{position:absolute;top:84px;left:12px;z-index:14;display:flex;flex-direction:column;gap:8px}
+#roleSeatBar[hidden]{display:none}
+#roleSeatBar button{background:var(--g-panel)!important;color:var(--g-ink)!important;border:2px solid var(--g-edge)!important;border-radius:999px!important;
+  box-shadow:var(--g-key-drop),var(--g-inset)!important;font:700 13px var(--g-font);padding:9px 14px;cursor:pointer;transition:transform .08s ease,filter .15s ease}
+#roleSeatBar button:first-child{background:var(--g-hot)!important;color:var(--g-hot-ink)!important;border-color:#fff1d6!important;box-shadow:var(--g-hot-drop),var(--g-inset)!important}
+#roleSeatBar button:hover{filter:brightness(1.1)}#roleSeatBar button:active{transform:translateY(3px)}
+@media(max-width:700px){#roleSeatBar{top:66px;left:10px;right:auto}#roleSeatBar button{font-size:12px;padding:8px 12px}}
+
+/* 송출 대기 (관리자) */
+#standbyPanel{width:min(720px,94vw);max-height:92vh;overflow:auto}
+#standbyPanel h2{margin:0 0 4px}
+#standbyPanel .sbHint{margin:0 0 12px;opacity:.85;font-size:14px}
+#standbyPanel .sbGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+#standbyPanel .sbCard{position:relative;border-radius:18px;padding:8px;background:rgba(255,255,255,.06);border:3px solid transparent}
+#standbyPanel .sbCard.armed{border-color:#ffb36b;background:rgba(255,179,107,.14)}
+#standbyPanel .sbCard.onAir{box-shadow:0 0 0 2px #ff5d5d inset}
+#standbyPanel .sbCard[data-badge]:not([data-badge=""])::after{content:attr(data-badge);position:absolute;top:2px;right:6px;background:#ff6b5b;color:#fff;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px}
+#standbyPanel .sbPick{display:flex;flex-direction:column;gap:4px;width:100%;padding:0;background:none;border:0;box-shadow:none;text-align:left;color:inherit;cursor:pointer}
+#standbyPanel .sbPick canvas{width:100%;aspect-ratio:16/9;border-radius:12px;background:#132c22}
+#standbyPanel .sbPick b{font-size:16px}
+#standbyPanel .sbPick small{font-size:12px;opacity:.8;min-height:1.2em}
+#standbyPanel .sbTools{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+#standbyPanel .sbTools button,#standbyPanel .sbTools select{font-size:13px;padding:6px 10px;min-height:0}
+#standbyPanel .sbNow{margin:12px 0 8px;font-weight:600}
+#standbyPanel .sbFoot{display:flex;gap:10px}
+#standbyPanel .sbTake{flex:1;font-size:20px;padding:14px;font-weight:800}
+@media (max-width:560px){#standbyPanel .sbGrid{grid-template-columns:1fr 1fr;gap:8px}#standbyPanel .sbPick b{font-size:14px}}

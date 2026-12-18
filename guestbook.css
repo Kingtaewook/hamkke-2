@@ -1,0 +1,35 @@
+#lobbyGuestbook{width:min(1500px,97vw);height:min(930px,94dvh);max-height:94dvh;box-sizing:border-box;padding:0;overflow:hidden;border-radius:24px;border:1px solid #e5cbad;background:#faf4e9;color:#352f34;box-shadow:0 18px 80px #17101c70}
+#lobbyGuestbook[open]{display:flex;flex-direction:column}#lobbyGuestbook [hidden]{display:none!important}
+.chalkHeader,.chalkFoot,.chalkTools{display:flex;align-items:center;gap:7px}
+.chalkHeader{padding:16px 20px 8px;justify-content:space-between}.chalkHeader h2,.chalkHeader p{margin:0}.chalkHeader h2{font-size:23px}.chalkHeader p{font-size:12px;color:#6b605b;margin-top:3px}
+#lobbyGuestbook button{border:1px solid #d0bdab;border-radius:11px;background:#fff8ee;color:#4c4144;font:inherit;font-size:13px;padding:7px 11px;white-space:nowrap}
+#lobbyGuestbook button[aria-pressed=true]{background:#405b50;color:#fff;border-color:#405b50}
+.chalkTools{flex:none;overflow-x:auto;padding:6px 20px 10px}.chalkTools [data-colors]{display:flex;gap:5px}
+#lobbyGuestbook .chalkTools [data-colors] button{width:22px;height:22px;border-radius:50%;padding:0}
+.chalkTools [data-colors] [aria-pressed=true]{outline:2px solid #65574d;outline-offset:1px}
+.chalkPort{margin:0 12px;flex:1;min-height:120px;overflow:auto;border:8px solid #bc9171;border-radius:12px;background:#284940;box-shadow:inset 0 2px 6px #172d26}
+.chalkSurface{position:relative;width:1440px;height:900px;background:radial-gradient(ellipse at 35% 20%,#3b6256 0%,#2c5045 55%,#264439 100%);isolation:isolate}
+.chalkSurface.drawing{cursor:crosshair;touch-action:none}.chalkPins,.chalkInk{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.chalkInk polyline{fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.chalkCard{pointer-events:auto;position:absolute;width:209px;max-height:202px;overflow:auto;box-sizing:border-box;padding:16px 13px 10px;border-radius:2px 6px 6px 6px;background:#ffe4a6;color:#43382d;box-shadow:2px 5px 10px #112d2a5e;overflow-wrap:anywhere}
+.chalkCard:before{content:'';position:absolute;top:4px;left:50%;width:8px;height:8px;border-radius:50%;background:#b66050;box-shadow:1px 1px 2px #612c2b70}
+.chalkCard.verse{background:#e9dbf1}.chalkCard.image{background:#fff8e9}.chalkCard p{white-space:pre-wrap;margin:6px 0;line-height:1.45;font-size:13px}.chalkCard strong,.chalkCard small,.chalkCard a{display:block}.chalkCard img{width:100%;height:106px;object-fit:contain}.chalkCard small{font-size:11px;opacity:.75}.chalkCard a{font-size:12px;color:#225844}
+.chalkSurface.drawing .chalkCard{pointer-events:none}.chalkFoot{padding:6px 18px;min-height:30px;font-size:12px}.chalkComposer{position:absolute;z-index:1;top:50%;left:50%;transform:translate(-50%,-50%);width:min(340px,80%);padding:16px;background:#fff4da;box-shadow:0 8px 44px #13282066;border-radius:15px}.chalkComposer label{display:block;font-size:13px}.chalkComposer :is(input,textarea){color:#3d3530;background:#fffdf6;border:1px solid #cdbda5;width:100%;margin:3px 0 7px}.chalkComposer div{text-align:right}
+#verseDesk .verseActions{flex-wrap:wrap}
+@media(max-width:640px){.chalkHeader{padding:10px 12px 5px}.chalkTools{padding:4px 10px 7px}.chalkPort{margin:0 5px;border-width:5px}#lobbyGuestbook{border-radius:15px}}
+.chalkSurface.erasing{cursor:crosshair}.chalkSurface.erasing polyline{pointer-events:stroke}.chalkSurface.erasing .chalkCard:hover{outline:3px dashed #ee9269}.chalkSurface.erasing polyline:hover{stroke:#f59b81}
+@font-face{font-family:ChalkErase;src:url('./fonts/chalk.woff2') format('woff2');font-display:swap}
+@font-face{font-family:ChalkHeejoy;src:url('./fonts/heejoy.woff2') format('woff2');font-display:swap}
+@font-face{font-family:ChalkBusan;src:url('./fonts/busan.woff2') format('woff2');font-display:swap}
+@font-face{font-family:ChalkSun;src:url('./fonts/sun.woff2') format('woff2');font-display:swap}
+.chalkCard.note{background:transparent;box-shadow:none;border:none;border-radius:0;width:max-content;min-width:44px;max-width:224px;max-height:210px;padding:4px 6px;line-height:1.35;text-shadow:0 1px 1px #102c2233}
+.chalkCard.note:before{display:none}.chalkCard.note strong,.chalkSample strong{font-family:inherit;font-size:inherit;line-height:inherit}.chalkCard.note p,.chalkSample p{font-family:inherit;font-size:inherit;line-height:inherit;color:inherit;margin:2px 0;white-space:pre-wrap}
+.chalkCard.note small{font:10px system-ui,sans-serif;opacity:.78;margin-top:3px}
+#lobbyGuestbook .chalkComposer{z-index:4;width:min(390px,calc(100% - 24px));box-sizing:border-box;max-height:calc(100% - 18px);overflow:auto;background:#fff8eb;border:1px solid #ddc59f}
+.chalkComposerTop{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}.chalkComposerTop h3{margin:0;color:#3d493d;font-size:17px}.chalkComposer label small{font-size:11px;color:#726b61}
+.chalkComposer .chalkTypeControls{display:grid;grid-template-columns:minmax(0,1fr) 64px 52px;gap:7px;text-align:left;margin:4px 0 10px}
+.chalkTypeControls select,.chalkTypeControls input[type=color]{display:block;box-sizing:border-box;width:100%;height:34px;min-height:0;padding:3px;border:1px solid #cdbda5;border-radius:7px;background:#fffdf6;color:#3d3530;margin:3px 0 0}
+.chalkComposer .chalkSample{text-align:left;min-height:32px;max-height:94px;overflow:auto;margin:4px 0 12px;padding:10px 12px;border-radius:8px;background:#315447;line-height:1.35;overflow-wrap:anywhere}
+.chalkSample strong:empty,.chalkSample p:empty{display:none}
+.chalkPages,.chalkPages [data-pages]{display:flex;align-items:center;gap:4px}.chalkPages{padding:0 18px 4px}.chalkPages span{font-size:12px;color:#695c4e;margin-right:3px}#lobbyGuestbook .chalkPages button{padding:4px 8px;font-size:12px}.chalkPages [data-slideshow]{margin-left:auto}.chalkSurface [data-page][hidden]{display:none}.verseGrip,.chalkCard.verse strong{touch-action:none;cursor:grab}#lobbyGuestbook .verseGrip{float:right;background:transparent;border:0;padding:0 2px;color:#66546e;font-size:12px}
+.chalkShow{width:min(1120px,96vw);max-height:96dvh;box-sizing:border-box;padding:10px;color:#f6efd9;background:#294c41;border:6px solid #b98d67;border-radius:16px}.chalkShow::backdrop{background:#12291ed1}.chalkShow header{min-height:0;padding:2px 4px 9px;background:transparent;position:static;display:flex;justify-content:space-between;align-items:center}.chalkShow canvas{display:block;width:100%;max-height:79dvh;object-fit:contain}

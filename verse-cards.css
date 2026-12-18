@@ -1,0 +1,24 @@
+#verseDesk{box-sizing:border-box;width:min(440px,94vw);max-height:90dvh;overflow:auto;padding:22px;border:1px solid #baac8e;border-radius:18px;background:#f7f3e9;color:#223e35;font-family:inherit}
+#verseDesk::backdrop{background:#15231ece}#verseDesk header,.verseActions{display:flex;align-items:center;justify-content:space-between;gap:10px}#verseDesk header{background:none;color:inherit;padding:0;position:static;border:0}#verseDesk h2{font:600 25px serif;margin:0}
+#verseDesk button,#verseDesk select,#verseDesk textarea,.verseActions a{font:inherit;border:1px solid #bbb5a4;padding:9px 12px;border-radius:8px;color:#244136;background:#fffdf6}
+#verseDraw{display:grid;gap:8px;margin-top:16px}#verseDraw label{font-weight:600;font-size:14px}#verseDraw small{font-weight:400}#verseDesk textarea{resize:vertical}#verseDesk .versePrimary{background:#284f40;color:#fff8e8;text-align:center;text-decoration:none}
+#verseArtwork{display:block;width:100%;height:auto;margin:15px auto;border-radius:6px}#verseDesk [hidden]{display:none}.verseReading{display:block;text-align:center;font-size:13px;color:#596e5d;margin-top:15px}.verseActions>*{flex:1;text-align:center}
+
+#verseDesk{width:min(460px,95vw);padding:clamp(14px,4vw,24px);border-color:#cdbf9d;border-radius:22px;background:#faf7ef;box-shadow:0 20px 70px #122a254d}
+#verseDesk h2{font: bold clamp(20px,5vw,26px) ChalkBusan,serif;letter-spacing:-.04em}
+#verseDesk header button{font-size:14px}
+#verseArtwork{border-radius:14px;box-shadow:0 2px 10px #51402222}
+#verseDesk .verseActions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#verseDesk .verseActions>*{box-sizing:border-box;display:grid;place-items:center;padding:9px 2px;min-height:42px;font:700 clamp(12px,3vw,15px) sans-serif;white-space:nowrap;border-radius:10px}
+#verseDesk .verseActions button:last-child{background:#284f40;color:#fff8e8}
+#verseDesk .verseActions a{background:#ede8d9;color:#263e32}
+#verseDesk button:focus-visible,#verseDesk a:focus-visible{outline:3px solid #a76c30;outline-offset:2px}
+#verseDesk .verseEditionField{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;font-weight:700}
+#verseEdition{max-width:65%}
+#verseFinder{margin:12px 0;border:1px solid #c7c8b6;background:#fffdf5;border-radius:12px;padding:10px 12px}
+#verseFinder summary{cursor:pointer;font-weight:700;color:#284f40}
+#verseFinder label,#verseMatchCount{display:block;margin:10px 0 5px;font-size:13px}
+#verseQuery{box-sizing:border-box;width:100%;border:1px solid #9cae9f;background:white;color:#233f32;padding:10px;border-radius:8px;font-size:16px}
+#verseMatches{display:grid;gap:5px;max-height:220px;overflow:auto}
+#verseMatches button{text-align:left;display:grid;gap:4px}
+#verseMatches span{font-size:14px;line-height:1.5}

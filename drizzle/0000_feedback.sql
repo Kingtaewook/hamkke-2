@@ -1,0 +1,6 @@
+CREATE TABLE feedback (
+  id TEXT PRIMARY KEY NOT NULL,
+  submitted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  reaction TEXT NOT NULL,
+  message TEXT NOT NULL
+);

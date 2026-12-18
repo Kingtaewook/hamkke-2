@@ -1,0 +1,1 @@
+MediaPipe Selfie Segmentation 0.1.1675465747. Copyright The MediaPipe Authors. Apache License 2.0. Source: https://github.com/google-ai-edge/mediapipe . Package: https://www.npmjs.com/package/@mediapipe/selfie_segmentation . Inference runs locally in the browser.

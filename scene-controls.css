@@ -1,0 +1,100 @@
+#sceneControlsMount .scene-action-grid,#sceneControlsMount .scene-dances {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#sceneControlsMount :is(.scene-dances,.scene-seats) {margin-top:12px;padding-top:12px;border-top:1px solid #fff2}
+#sceneControlsMount [hidden] {display:none!important}
+#sceneControlsMount button {border-radius:8px;border:1px solid #ffffff26;background:#ffffff0c;color:inherit;padding:7px 4px;font:inherit;font-size:12px}
+#sceneControlsMount button:hover,#sceneControlsMount button:focus-visible {background:#a7895c66}
+#sceneControlsMount .scene-seats>span,#sceneControlsMount .scene-current {display:block;margin:6px 0;color:inherit;font-size:11px}
+#sceneControlsMount .scene-seat-map {display:grid;grid-template-columns:20px repeat(10,minmax(0,1fr));gap:2px;align-items:center}
+#sceneControlsMount .scene-seat-map button {font-size:10px;padding:8px 0}
+#sceneControlsMount .scene-seat-map span {font-size:10px}
+#sceneControlsMount .scene-seat-map button:disabled {opacity:.4;text-decoration:line-through}
+#sceneJump {display:none}
+@media(pointer:coarse),(max-width:700px){
+  #sceneJump {position:absolute;display:block;bottom:max(78px,var(--pad-bottom,78px));right:max(16px,env(safe-area-inset-right));z-index:8;touch-action:manipulation;padding:0;width:50px;height:50px;border:1px solid #f1dfc077;border-radius:50%;color:#fff8e9;background:#4b311b99;font-size:12px}
+}
+
+.stage:has(#sharedStage:not([hidden])) :is(#sceneJump,#movementPad){display:none!important}
+
+#room aside:not(.collapsed){
+  display:flex;flex-direction:column;width:min(365px,calc(100% - 16px));
+  height:min(360px,calc(100% - 92px));max-height:calc(100% - 92px);min-height:0;
+  color:#fff5ea;background:linear-gradient(155deg,#493a42f5,#302a35f5);
+  border:1px solid #e8c4ae66;border-radius:20px;box-shadow:0 10px 32px #3224334d
+}
+#room aside h3{flex:none;background:transparent}
+#chatReactions{flex:none;display:flex;gap:4px;align-items:center;padding:4px 9px 8px;overflow-x:auto;border-bottom:1px solid #ffe2d129}
+#chatReactions button,#chatGestures button{
+  cursor:pointer;color:#402e36;background:#fff0de;border:1px solid #fff3e6;
+  box-shadow:0 2px 0 #bc947e;border-radius:12px;touch-action:manipulation
+}
+#chatReactions button{flex:1 0 30px;height:36px;padding:0;font-size:18px}
+.chatConversation{display:flex;min-height:0;flex:1;overflow:hidden}
+.chatConversation #chatLog{min-width:0;min-height:0;overscroll-behavior:contain;overflow-wrap:anywhere}
+#chatGestures{display:flex;flex-direction:column;align-self:flex-start;gap:7px;padding:8px 8px 5px 2px}
+#chatGestures button{display:grid;place-items:center;gap:2px;min-width:42px;padding:5px 4px;font-size:11px;font-weight:700}
+#chatGestures button:first-child{background:#ffdfa9}#chatGestures button:last-child{background:#e6def7}
+#chatGestures span{font-size:20px;line-height:1}
+#chatGestures button:active,#chatReactions button:active{transform:translateY(2px);box-shadow:none}
+#room aside .chatInput{flex:none}#room aside.collapsed :is(#chatReactions,.chatConversation){display:none}
+#room .stage #movementPane{
+  position:absolute;left:auto;right:max(8px,env(safe-area-inset-right));top:10px;bottom:auto;
+  width:min(344px,calc(100% - 16px));max-height:calc(100% - 96px);overflow:auto;
+  padding:14px;border:1px solid #eacbb38a;border-radius:20px;
+  color:#fff2e1;background:linear-gradient(150deg,#56414bf5,#342b37f5);box-shadow:0 9px 32px #36223255
+}
+#movementPane #sceneControlsMount .scene-action-grid button{background:#ffffff12;border-color:#e8c4aa50;border-radius:12px;min-height:38px}
+@media(max-height:460px){
+  #chatGestures{flex-direction:row;gap:4px}#chatGestures button{min-width:35px}
+  #room aside h3,#room aside .chatInput{padding:4px 8px}
+}
+
+#adminRail{position:absolute;z-index:14;left:max(8px,env(safe-area-inset-left));top:45%;transform:translateY(-50%);display:grid;padding:3px;border:1px solid #d9bcb462;border-radius:18px;background:linear-gradient(145deg,#493933f5,#342a39f5);box-shadow:0 4px 18px #30223145}
+#adminRail[hidden],#meetingBar button[hidden]{display:none}
+#adminRail button{display:grid;justify-items:center;gap:3px;padding:7px 6px;color:#fff2df;background:transparent;border:0;border-radius:13px;font-size:12px;font-weight:650}
+#adminRail button span{font-size:22px}#adminRail button[aria-expanded=true]{background:#ffffff20}
+#room .stage #adminRailPane{top:45%;bottom:auto;left:max(78px,calc(env(safe-area-inset-left) + 74px));right:auto;transform:translateY(-50%);width:max-content;max-width:calc(100% - 92px);max-height:65%;padding:10px}
+.compactTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.compactTools button{padding:7px 9px}
+#room.participantLayout .stage #movementPane{top:auto;bottom:var(--tray-bottom,70px);left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:calc(100% - 12px);max-height:calc(100% - var(--tray-bottom,70px) - 8px);padding:6px 8px;border-radius:16px}
+#room.participantLayout #movementPane header{margin:0 0 4px;min-height:0;align-items:center}
+#room.participantLayout #movementPane header h3{font-size:12px}
+#room.participantLayout #movementPane header button{padding:3px 8px}
+#room.participantLayout #sceneControlsMount :is(.scene-action-grid,.scene-dances){display:flex;gap:4px;overflow-x:auto;overscroll-behavior-x:contain}
+#room.participantLayout #sceneControlsMount .scene-action-grid button,#room.participantLayout #sceneControlsMount .scene-dances button{flex:none;min-height:36px;padding:5px 9px;white-space:nowrap}
+#room.participantLayout #sceneControlsMount .scene-current:empty{display:none}
+#room.participantLayout #morePane{width:max-content;max-width:calc(100% - 16px);top:auto;right:auto;padding:10px}
+#room.participantLayout #meetingBar button{min-width:0;flex:0 0 auto;padding:5px 8px}
+#room.participantLayout #meetingBar{justify-content:flex-start;width:max-content;overflow-x:auto}
+@media(max-width:600px){#room.participantLayout #meetingBar button{padding:4px 6px}}
+#room .stage #viewPane{width:max-content;max-width:calc(100% - 16px);top:auto;right:auto;padding:10px}
+.gestureSymbol{margin-right:4px}
+#room.participantLayout #sceneControlsMount .scene-action-grid button{display:grid;justify-items:center;align-content:center;gap:2px;min-width:47px;padding:4px 7px}
+#room.participantLayout #sceneControlsMount .scene-action-grid :is([data-sc=watch],[data-sc=first],[data-sc=near]){display:none}
+#room.participantLayout .scene-action-grid .gestureSymbol{font-size:19px;margin:0}
+#room.participantLayout #sceneControlsMount .clayControlIcon{margin:0}
+
+#adminRail .clayControlIcon{width:27px;height:27px;object-fit:contain}
+#railActions .sourceGroupHeading{margin:8px 2px 3px;font-size:.78rem;color:inherit;opacity:.82}
+#sourceRailStatus{display:block;margin:8px 3px 1px;opacity:.8}
+.summitFeed{position:fixed;left:12px;top:17%;z-index:22;display:grid;gap:5px;pointer-events:none;max-width:min(300px,72vw)}.summitFeed div{background:#43382ef0;color:#fff0d5;border:1px solid #e4b577;border-radius:13px;padding:9px 13px;box-shadow:0 4px 14px #29170838;font-size:13px;line-height:1.45}
+.courtTouchTrap{position:absolute;bottom:calc(var(--pad-bottom,72px) + 65px);right:16px;z-index:9;background:#325746;color:#fff5ce;border:1px solid #deb98a;border-radius:18px;padding:9px 14px}.courtTouchTrap[hidden]{display:none}
+
+#meetingBar .viewSplit{align-self:stretch;display:grid;grid-template-rows:1fr auto;align-items:center;min-width:50px;flex:0 0 auto}
+#room #meetingBar .viewSplit button{width:100%;min-width:0;min-height:0;padding:0 6px}
+#meetingBar #quickView{flex-direction:row;gap:4px;line-height:1.2}
+#room #meetingBar #quickView{padding:2px 5px 4px}
+#quickView i{width:0;height:0;border-inline:3px solid transparent;border-bottom:4px solid currentColor}
+#quickView[aria-expanded=true] i{transform:rotate(180deg)}
+@media(max-width:700px){#meetingBar .viewSplit{min-width:40px}}
+
+#hallSeatPicker{box-sizing:border-box;width:min(580px,96vw);max-height:92dvh;overflow:auto;padding:clamp(12px,3vw,24px);border:1px solid #cbb994;border-radius:22px;background:#faf5e9;color:#254236;box-shadow:0 12px 55px #18291f55}
+#hallSeatPicker::backdrop{background:#182d26aa}
+#hallSeatPicker .seat-heading{display:flex;justify-content:space-between;align-items:center}
+#hallSeatPicker h2,#hallSeatPicker form{margin:0}#hallSeatPicker p{margin:8px 0 16px;font-size:14px}
+#hallSeatPicker button{padding:7px;border-radius:9px;border:1px solid #a4b4a1;background:#e6f0de;color:#244534;font:700 14px sans-serif;cursor:pointer}
+#hallSeatPicker .seat-stage{margin:8px 12% 16px;text-align:center;background:#365c4d;color:#fff6e2;font-weight:700;padding:7px;border-radius:40% 40% 10px 10px}
+#hallSeatPicker .seat-layout{display:grid;grid-template-columns:auto repeat(10,minmax(0,1fr));gap:clamp(2px,.7vw,5px);align-items:center}
+#hallSeatPicker .seat-layout span{font-size:12px;font-weight:700}
+#hallSeatPicker .seat-layout button{min-width:0;min-height:38px;padding:4px 0;box-shadow:0 2px 0 #8ba18b}
+#hallSeatPicker .seat-layout button:disabled{color:#766e61;background:repeating-linear-gradient(135deg,#e4dfd5 0 4px,#f1ede5 4px 7px);box-shadow:none;cursor:default}
+#hallSeatPicker button:focus-visible{outline:3px solid #a25430;outline-offset:1px}
+#hallSeatPicker .seat-count{margin:15px 0 0}

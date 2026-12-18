@@ -1,0 +1,1 @@
+CREATE TABLE channel_presence (room TEXT PRIMARY KEY NOT NULL, occupancy INTEGER NOT NULL, seen INTEGER NOT NULL);

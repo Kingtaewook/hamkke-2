@@ -1,602 +1,379 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>함께하장 2.0</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#312538">
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/app/favicon-32.png">
+<link rel="apple-touch-icon" href="./icons/app/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="함께하장">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>함께하장 2.0 · 가상 회의장</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="함께하장 2.0 · 가상 회의장">
+<meta property="og:description" content="함께하장에 초대합니다. 링크를 눌러 강연장에 입장하세요.">
+<meta property="og:image" content="https://kingtaewook.github.io/hamkke-2/participant-invite.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="480">
+<meta property="og:image:height" content="320">
+<meta property="og:image:alt" content="따뜻한 강연장에서 분홍 캐릭터와 두 사람이 함께 웃는 모습">
+<meta name="twitter:card" content="summary_large_image">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-  html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#14101f;color:#fff}
-  #app{position:fixed;inset:0}
-  canvas{display:block;touch-action:none}
-  .hud{position:fixed;left:12px;right:12px;top:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;z-index:5}
-  .card{background:rgba(20,16,38,.72);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:10px 14px}
-  .card h1{font-size:16px;margin:0}
-  .card p{font-size:12px;margin:4px 0 0;color:#cfc8ee;line-height:1.45}
-  .badge{font-size:12px;align-self:flex-start;white-space:nowrap}
-  #toast{position:fixed;left:50%;top:86px;transform:translateX(-50%);background:rgba(0,0,0,.78);padding:10px 16px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:6;white-space:nowrap}
+  :root{
+    --bg:#14110f; --panel:#1f1a17; --panel2:#2a231f; --line:#3a312b;
+    --text:#f4ede6; --muted:#a8998c; --accent:#e8b86b; --accent2:#c98a3c;
+    --live:#e5484d; --ok:#4cc38a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:'Noto Sans KR',system-ui,sans-serif}
+  button{font-family:inherit;cursor:pointer;border:0;border-radius:10px;
+    padding:10px 14px;font-size:14px;font-weight:500;background:var(--panel2);color:var(--text)}
+  button:hover{filter:brightness(1.15)}
+  button.primary{background:var(--accent);color:#1b140e;font-weight:700}
+  button.danger{background:var(--live);color:#fff}
+  button.off{background:#4a2b2b;color:#ffb4b4}
+  input{font-family:inherit;font-size:15px;padding:12px 14px;border-radius:10px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--text);width:100%}
+  input:focus{outline:2px solid var(--accent);border-color:transparent}
+  .hidden{display:none !important}
+
+  /* ---------- 입장 화면 ---------- */
+  #lobby{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;
+    padding:32px;width:100%;max-width:420px}
+  .card h1{margin:0 0 6px;font-size:24px}
+  .card p{margin:0 0 22px;color:var(--muted);font-size:14px;line-height:1.6}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+  .row{display:flex;gap:10px}
+  .row>*{flex:1}
+  .hint{font-size:12px;color:var(--muted);margin-top:14px;line-height:1.6}
+  .err{color:#ff9a9a;font-size:13px;margin-top:10px;min-height:18px}
+
+  /* ---------- 방 화면 ---------- */
+  #room{height:100%;display:grid;grid-template-columns:1fr 340px;grid-template-rows:auto 1fr}
+  header{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:12px 18px;
+    border-bottom:1px solid var(--line);background:var(--panel)}
+  header .title{font-weight:700;font-size:16px;flex:1;min-width:0;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap}
+  .badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;
+    padding:5px 10px;border-radius:999px;background:var(--panel2);color:var(--muted)}
+  .badge.live{background:var(--live);color:#fff}
+  .badge .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+  .badge.live .dot{animation:blink 1.2s infinite}
+  @keyframes blink{50%{opacity:.3}}
+  .viewers{font-size:13px;color:var(--accent);font-weight:500;white-space:nowrap}
+
+  .stage{position:relative;display:flex;flex-direction:column;min-height:0;padding:14px;gap:12px}
+  .screen{position:relative;flex:1;min-height:0;background:#000;border-radius:14px;overflow:hidden;
+    display:flex;align-items:center;justify-content:center}
+  .screen video{width:100%;height:100%;object-fit:contain;background:#000}
+  .placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:10px;color:var(--muted);text-align:center;padding:20px}
+  .placeholder .big{font-size:42px}
+  #unmuteBtn{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:5}
+  #floatLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  .float{position:absolute;bottom:10px;font-size:30px;animation:rise 2.8s ease-out forwards}
+  .float small{display:block;font-size:11px;color:#fff;text-align:center;
+    text-shadow:0 1px 3px #000}
+  @keyframes rise{0%{transform:translateY(0) scale(.6);opacity:0}
+    15%{opacity:1;transform:translateY(-30px) scale(1)}
+    100%{transform:translateY(-320px) scale(1.1);opacity:0}}
+
+  .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .controls .spacer{flex:1}
+  .reacts{display:flex;gap:6px}
+  .reacts button{font-size:18px;padding:8px 12px}
+
+  aside{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);background:var(--panel)}
+  aside h3{margin:0;padding:14px 16px;font-size:14px;border-bottom:1px solid var(--line);
+    display:flex;justify-content:space-between;align-items:center}
+  #chatLog{flex:1;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+  .msg{font-size:14px;line-height:1.5;word-break:break-word}
+  .msg .who{font-weight:700;color:var(--accent);margin-right:6px}
+  .msg.host .who{color:#ffd28a}
+  .msg.host .who::after{content:' 진행';font-size:10px;background:var(--accent2);color:#1b140e;
+    padding:1px 5px;border-radius:5px;margin-left:4px;vertical-align:2px}
+  .msg.sys{color:var(--muted);font-size:12px;text-align:center}
+  .chatInput{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+  .chatInput input{padding:10px 12px;font-size:14px}
+
+  #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--accent);
+    color:#1b140e;padding:10px 18px;border-radius:999px;font-weight:700;font-size:14px;
+    opacity:0;transition:opacity .3s;pointer-events:none;z-index:99}
   #toast.show{opacity:1}
-  /* joystick */
-  #joy{position:fixed;left:22px;bottom:26px;width:128px;height:128px;border-radius:50%;background:rgba(255,255,255,.10);border:1.5px solid rgba(255,255,255,.28);z-index:7;touch-action:none}
-  #joyKnob{position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;background:rgba(255,122,89,.92);transform:translate(-50%,-50%);box-shadow:0 4px 14px rgba(0,0,0,.4)}
-  /* right buttons */
-  .actions{position:fixed;right:20px;bottom:26px;display:flex;flex-direction:column;align-items:center;gap:12px;z-index:7}
-  .actions button{border:0;cursor:pointer;color:#fff;font-weight:800}
-  #jump{width:84px;height:84px;border-radius:50%;background:#ff7a59;font-size:16px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
-  #jump:active{transform:scale(.94)}
-  .small{padding:11px 16px;border-radius:999px;background:rgba(255,255,255,.18);font-size:13px;backdrop-filter:blur(6px)}
-  .small:active{transform:scale(.96)}
-  #stand{display:none;background:#7a5fd0}
-  body.seated #stand{display:block}
-  body.seated #joy{opacity:.35}
-  /* media (screen share / camera / mic) */
-  #mediaBar{position:fixed;left:12px;top:118px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;z-index:7}
-  #mediaBar button{border:0;cursor:pointer;color:#fff;font-weight:800;padding:10px 15px;border-radius:999px;background:rgba(255,255,255,.18);font-size:13px;backdrop-filter:blur(6px)}
-  #mediaBar button:active{transform:scale(.96)}
-  #mediaBar button.on{background:#ff7a59}
-  #mediaBar .note{font-size:11px;color:#cfc8ee;background:rgba(20,16,38,.55);padding:4px 9px;border-radius:999px}
+
+  @media (max-width:860px){
+    #room{grid-template-columns:1fr;grid-template-rows:auto auto 1fr}
+    .stage{padding:10px}
+    .screen{flex:none;aspect-ratio:16/9}
+    aside{border-left:0;border-top:1px solid var(--line);min-height:260px}
+    .viewers{display:none}
+  }
+.participants{display:flex;gap:10px;overflow-x:auto;flex-shrink:0}.person{position:relative;min-width:180px;width:220px;background:#302720;border-radius:12px;overflow:hidden}.person video{width:100%;height:124px;object-fit:cover;background:#000}.person span{display:block;padding:7px 10px;font-size:12px}.screen{min-height:180px}@media(max-width:860px){#room{height:auto;min-height:100%}.participants:empty{display:none}.person{min-width:150px;width:150px}}
+.eyebrow{color:var(--accent);font-size:12px;font-weight:700;letter-spacing:2px;margin-bottom:18px}#lobby{background:radial-gradient(ellipse at 15% 10%,#48332399,transparent 55%),radial-gradient(ellipse at 90% 85%,#3f302399,transparent 50%)}.card{max-width:480px;padding:38px;border-color:#6b503c66;box-shadow:0 24px 90px #0005}.card h1{font-size:29px;letter-spacing:-1.2px;margin-bottom:14px}.card p{line-height:1.85}.steps{padding:16px;background:#ffffff05;border:1px solid var(--line);border-radius:12px;line-height:2.2}.steps b{color:var(--accent);margin-right:8px}.primary{min-height:46px}input{min-height:48px}@media(max-width:480px){#lobby{padding:18px}.card{padding:26px}.card h1{font-size:25px}header{flex-wrap:wrap}header .title{min-width:100px}}
+:root{--bg:#111b18;--panel:#17231e;--panel2:#23352b;--line:#34473b;--accent:#e8c58c;--muted:#a3b2a7}#lobby{background:radial-gradient(ellipse at 10% 0%,#4c634a55,transparent 60%),linear-gradient(140deg,#1e3025,#101b17 70%)}.card{max-width:500px;background:#17251fdd;border-color:#d7c6a126}.card h1{font-size:30px;line-height:1.4}.eyebrow{letter-spacing:2.6px;font-size:11px}.card p{font-size:16px;color:#b9c6bc}.tourBtn{width:100%;background:transparent;border:1px solid #c9bb9344;color:#ddcba7;margin-top:18px;display:flex;justify-content:space-between}.steps{background:#fff3;border-color:#ffffff12;background:#ffffff03}#room{grid-template-columns:minmax(0,1fr) 300px}header{background:#14211c;border-color:#ffffff12;min-height:66px}header button{font-size:12px}.stage{position:relative;padding:0;gap:0;overflow:hidden;background:#b6c3b8;min-height:540px}#world{position:relative;flex:1;min-height:400px;width:100%;overflow:hidden;background:#c5cfc2}#world canvas{display:block;touch-action:none;outline:0;width:100%;height:100%}.worldLoading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#254b3a;padding:32px;text-align:center}.worldTop{position:absolute;top:22px;left:24px;right:24px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}.worldEyebrow{font-size:9px;letter-spacing:2.5px;color:#4e6555;font-weight:700}.worldTop h2{font-size:19px;margin:5px 0;color:#203d2e;letter-spacing:-.7px}.worldTools{display:flex;gap:6px;pointer-events:auto}.worldTools button{background:#f9f8eddd;color:#344b39;font-size:11px;border:1px solid #ffffff88;box-shadow:0 3px 10px #24392b0c;padding:9px 11px}.worldBottom{position:absolute;bottom:100px;left:24px;right:24px;display:flex;justify-content:space-between;gap:12px;pointer-events:none;color:#3e5846;font-size:11px}.worldBottom span{background:#ffffffe0;padding:8px 12px;border-radius:30px;box-shadow:0 3px 14px #24392b0b}.worldStatus{color:#53785d}.stage>.screen{position:absolute;right:18px;top:82px;width:204px;height:115px;min-height:0;flex:none;border:3px solid #fffa;border-radius:10px;box-shadow:0 6px 24px #23392e20;z-index:2}.screen .placeholder{font-size:10px;gap:4px;background:#15241e}.placeholder .big{font-size:22px}#unmuteBtn{font-size:11px;padding:6px;width:150px;top:5px}.stage>.controls{position:relative;z-index:3;min-height:82px;padding:16px 20px;background:#14211c;gap:8px;border-top:1px solid #ffffff12}.controls button{font-size:12px;padding:10px 12px}.controls .reacts button{font-size:18px;padding:8px 10px}.participants{position:absolute;bottom:90px;right:18px;left:18px;max-width:80%;pointer-events:none;justify-content:flex-end}.person{pointer-events:auto;min-width:90px;width:106px;flex-shrink:0;background:#17251fdf;border:1px solid #fff4;box-shadow:0 3px 16px #0002}.person video{height:60px}.person span{padding:4px 6px;font-size:10px}.person:not(:has(video[src])){display:none}.person.has-stream{display:block}aside{border-color:#ffffff12}aside h3{font-size:13px}#tourNotice{position:absolute;bottom:18px;left:18px;right:18px;z-index:4;padding:8px 14px;background:#14251fed;color:#d8e1d9;border-radius:12px;font-size:11px;display:flex;align-items:center;justify-content:space-between;gap:10px}#tourNotice button{font-size:11px;background:#d6bd8b;color:#233a2c;padding:8px;flex-shrink:0}#floatLayer{position:fixed;inset:10% 25% 18% 5%;z-index:6;pointer-events:none}#toast{z-index:100}#chatLog{min-height:120px}.hidden{display:none!important}@media(max-width:1000px){#room{grid-template-columns:minmax(0,1fr) 260px}.stage>.screen{width:160px;height:90px}.worldTop{left:16px;right:16px}.worldTop h2{font-size:16px}.worldBottom{left:12px;right:12px}.worldStatus{display:none}}@media(max-width:760px){#room{height:auto;min-height:100dvh;grid-template-columns:1fr;grid-template-rows:auto auto auto}.stage{height:70dvh;min-height:520px}#world{min-height:350px}aside{height:310px;border-left:0;border-top:1px solid #ffffff12}.stage>.screen{top:72px;width:126px;height:72px;right:12px}.worldTools button{padding:8px}.worldTop{top:16px}.worldEyebrow{font-size:8px}.worldTop h2{font-size:15px}.stage>.controls{padding:10px;min-height:100px}.controls .spacer{display:none}.worldBottom{bottom:115px}.participants{bottom:135px}.reacts{margin-left:auto}.viewers{display:inline}header .title{font-size:13px}header{padding:10px;gap:8px}header button{padding:9px}#tourNotice{bottom:22px}.card h1{font-size:26px}}
+
+#room{height:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:62px minmax(0,1fr);overflow:hidden}header{z-index:20;background:#101917f2;min-height:62px;border-color:#ffffff15}.stage{min-height:0;height:100%;background:#18211c;overflow:hidden}#world{position:absolute;inset:0;min-height:0;background:#18211c}#world canvas{cursor:grab}#world canvas:active{cursor:grabbing}.worldTop{top:20px;left:24px;right:24px;z-index:2}.worldEyebrow{color:#d7c8aa;text-shadow:0 2px 5px #000}.worldTop h2{color:#f0e8d5;text-shadow:0 2px 8px #000;font-size:17px}.worldTools button{background:#14211dd9;color:#e5ddc9;border-color:#d6c18f40;box-shadow:none}.worldBottom{left:24px;bottom:250px;right:auto;z-index:3;flex-direction:column;align-items:flex-start;gap:6px}.worldBottom span{background:#111d18cf;color:#d4d8c8;border:1px solid #ffffff12;box-shadow:none;font-size:11px}.worldStatus{display:none}.stage>.controls{position:absolute;left:370px;right:20px;bottom:18px;z-index:5;min-height:0;justify-content:center;background:#101c18e8;border:1px solid #dbc89b22;border-radius:16px;padding:10px 14px;backdrop-filter:blur(10px);width:auto}.controls .spacer{display:none}.controls button{font-size:11px;padding:9px 11px}.controls .reacts button{font-size:18px;padding:6px 10px}.controls .reacts{margin-left:auto}aside{position:absolute;left:20px;bottom:18px;z-index:8;width:330px;height:218px;border:1px solid #dbc89b26;border-radius:14px;background:#102019df;backdrop-filter:blur(10px);overflow:hidden}aside h3{padding:7px 12px;border-color:#ffffff12;font-size:12px;min-height:37px}#toggleChat{padding:2px 0;background:transparent;font-size:12px;color:#d7ddcd}#chatLog{padding:9px 12px;gap:5px;min-height:0}.msg{font-size:12px}.msg.sys{font-size:11px}.chatInput{padding:8px;border-color:#ffffff12}.chatInput input{min-height:0;padding:7px 10px;font-size:12px;background:#12251c}.chatInput button{font-size:11px;padding:6px 10px}.chatInput .primary{min-height:0}aside.collapsed{height:38px}aside.collapsed #chatLog,aside.collapsed .chatInput{display:none}.stage>.screen{top:70px;right:20px;width:200px;height:42px;background:transparent;border:0;box-shadow:none;overflow:visible;pointer-events:none}.screen video,.screen .placeholder{visibility:hidden}.screen #unmuteBtn{pointer-events:auto;top:0}.participants{bottom:auto;top:90px;right:24px;left:auto;max-width:45%;z-index:3}.person{width:100px;min-width:90px}.walkPad{position:absolute;right:24px;bottom:114px;z-index:4;display:flex;flex-direction:column;align-items:center;gap:5px;touch-action:none}.walkPad div{display:flex;gap:5px}.walkPad button{width:40px;height:36px;border-radius:9px;padding:0;font-size:19px;background:#102019d9;border:1px solid #d0c19640;color:#e3d8b9;user-select:none;touch-action:none}.walkPad button:active{background:#9c8350;color:white}#tourNotice{left:370px;right:20px;bottom:18px;min-height:54px;font-size:12px;backdrop-filter:blur(8px);border:1px solid #dbc89b26;background:#102019e8}#tourNotice button{font-size:12px;padding:10px}#floatLayer{inset:8% 15% 18% 15%}#worldLoading{color:#ded3b8}.card p{font-size:15px}.worldLoading{color:#e7dfce}@media(max-width:900px){aside{width:280px;left:12px;bottom:12px}.stage>.controls,#tourNotice{left:304px;right:12px;bottom:12px}.worldBottom{left:12px;bottom:248px}.worldTop{left:16px;right:16px}.controls button{padding:8px}.walkPad{right:16px;bottom:135px}}@media(max-width:600px){#room{height:100dvh;min-height:0;grid-template-rows:58px minmax(0,1fr)}header{min-height:58px;padding:8px;gap:6px}header .title{font-size:12px;min-width:80px}header button{font-size:10px;padding:8px}.badge{font-size:10px;padding:5px 8px}.viewers{display:none}.stage{height:100%;min-height:0}.worldTop{top:14px;left:12px;right:12px}.worldTop h2{font-size:13px}.worldEyebrow{font-size:8px}.worldTools{gap:4px}.worldTools button{font-size:10px;padding:8px}.worldBottom{bottom:272px;left:10px;right:10px}.worldBottom span{font-size:9px;padding:7px 10px}aside{width:calc(100% - 24px);left:12px;bottom:82px;height:172px;max-height:30dvh}aside h3{min-height:31px}.stage>.controls{left:12px;right:12px;bottom:10px;min-height:58px;gap:5px;padding:8px}.controls button{font-size:10px;padding:7px}.controls .reacts{gap:0}.controls .reacts button{font-size:15px;padding:5px 7px}.walkPad{right:12px;bottom:282px}.walkPad button{width:36px;height:32px}.participants{top:75px;right:12px;max-width:70%}#tourNotice{left:12px;right:12px;bottom:10px;min-height:58px;font-size:10px;padding:8px 10px}#tourNotice button{font-size:10px;min-width:91px;padding:8px}.worldBottom .worldStatus{display:none}}
+
+#tourNotice{z-index:9}
+.roleBadge,.seatBadge{font-size:10px;border:1px solid #c7b28444;border-radius:20px;padding:5px 9px;color:#e9d6a3;background:#16271ed9;white-space:nowrap}.seatBadge{letter-spacing:1px}.worldTools{flex-wrap:wrap;max-width:65%;justify-content:flex-end;gap:5px}.worldTools button{font-size:10px}.programState{font-size:10px;color:#9cae9f;white-space:nowrap}.programState span{color:#e2c991}.stage>.controls{flex-wrap:wrap;gap:6px}.controls .reacts{margin-left:auto}.person.audio-only{position:absolute;width:0;height:0;overflow:hidden;border:0}.hallDialog{color:#e9e8da;background:#15271f;border:1px solid #d0bb7a44;border-radius:20px;width:min(850px,calc(100% - 30px));max-height:88dvh;padding:26px;box-shadow:0 30px 100px #0009;overflow:auto}.hallDialog::backdrop{background:#050d0bb8;backdrop-filter:blur(5px)}.dialogHead{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:18px}.miniLabel{font-size:10px;letter-spacing:2px;color:#c0aa73}.dialogHead h2{font-size:23px;letter-spacing:-.8px;margin:6px 0 0}.dialogHead>button{background:#ffffff0b;color:#cdd9ce;padding:8px 12px}.panelIntro,.staffGuide p{font-size:13px;line-height:1.85;color:#acbdad;margin:0 0 14px}.staffGuide{background:#ffffff04;border:1px solid #ffffff12;padding:17px 20px;border-radius:12px}.staffGuide b{font-size:14px;color:#e1d8b5}.staffGuide p{margin:8px 0 0;font-size:12px}.dressingLayout{display:grid;grid-template-columns:220px 1fr;gap:26px;padding:24px 0}.avatarPreview{position:relative;border-radius:16px;background:radial-gradient(ellipse at 50% 80%,#6b805655,transparent 65%),#1b3327;min-height:310px;--shirt:#558b77;--skin:#ecc6a3;--hair:#493c32}.avatarHead{width:80px;height:82px;border-radius:44% 44% 47% 47%;background:var(--skin);position:absolute;top:67px;left:calc(50% - 40px);z-index:2;box-shadow:inset -10px -5px 0 #0001}.avatarHead i{position:absolute;width:7px;height:9px;border-radius:50%;background:#29322a;top:45px;left:23px}.avatarHead i+i{left:50px}.avatarHair{position:absolute;inset:-5px -3px auto;height:37px;border-radius:55% 55% 26% 16%;background:var(--hair)}.avatarBody{position:absolute;top:142px;left:calc(50% - 43px);width:86px;height:92px;background:var(--shirt);border-radius:27px 27px 20px 20px;box-shadow:inset -12px 0 0 #0001}.avatarBody:before,.avatarBody:after{content:'';position:absolute;width:21px;height:77px;top:5px;left:-22px;border-radius:12px;background:var(--shirt);transform:rotate(8deg)}.avatarBody:after{left:auto;right:-22px;transform:rotate(-8deg)}.avatarLegs{position:absolute;width:30px;height:44px;top:228px;left:calc(50% - 33px);background:#35463d;border-radius:0 0 7px 7px;box-shadow:36px 0 0 #35463d}.avatarPreview>span{position:absolute;bottom:14px;text-align:center;width:100%;font-size:12px;color:#b3c3ad}.avatarGlasses{display:none;position:absolute;top:25px;left:10px;letter-spacing:-5px;font-family:monospace;font-size:36px;color:#26352e}.avatarHalo{display:none;position:absolute;width:79px;height:19px;border:5px solid #e9ca68;border-radius:50%;left:calc(50% - 40px);top:34px;box-shadow:0 0 13px #ffd15f66}.avatarCap{display:none;position:absolute;background:var(--shirt);width:92px;height:32px;top:-8px;left:-6px;border-radius:50% 50% 2px 2px;border-bottom:6px solid #0003}.avatarPreview[data-accessory="glasses"] .avatarGlasses,.avatarPreview[data-accessory="halo"] .avatarHalo,.avatarPreview[data-accessory="cap"] .avatarCap{display:block}.dressingOptions section{border-bottom:1px solid #ffffff0c;padding:0 0 14px;margin-bottom:14px}.dressingOptions h3{font-size:12px;color:#c3cbb7;margin:0 0 10px}.swatches{display:flex;gap:9px;flex-wrap:wrap;margin:0 0 11px}.swatch{width:33px;height:33px;border-radius:50%;border:2px solid #ffffff1a;padding:0;box-shadow:inset 0 0 0 3px #14231b33}.swatch.selected{outline:2px solid #e5cb8d;outline-offset:3px}.accessories{display:flex;gap:6px;flex-wrap:wrap}.accessories button{font-size:12px;padding:9px 13px}.accessories button.selected{background:#c7ac71;color:#172820}.dialogFoot{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid #ffffff12;padding-top:17px;flex-wrap:wrap}.dialogFoot span{color:#9eaf9e;font-size:11px}.dialogFoot button{font-size:12px}.sourceGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}.sourceGrid section{background:#0e2018;border:1px solid #ffffff12;border-radius:14px;overflow:hidden;padding:12px}.sourceGrid video{display:block;width:100%;aspect-ratio:16/9;background:#07120d;border-radius:8px;object-fit:contain}.sourceGrid h3{font-size:13px;margin:12px 0 5px}.sourceGrid p{font-size:11px;color:#98ad99;line-height:1.6;min-height:18px;margin:0 0 10px}.sourceGrid button{width:100%;font-size:12px}.sourceGrid button:disabled{opacity:.45;cursor:default}.sourceGrid button.selected,[data-select].selected{background:#d0b16e;color:#13221a}.inviteStrip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 15px;background:#c8b3740a;border:1px solid #c8b37420;border-radius:12px}.inviteStrip>span{font-size:12px;color:#d3c28e}.inviteStrip>div{display:flex;gap:6px}.inviteStrip button{font-size:11px;padding:8px 10px}.noticeEditor label{display:block;font-size:12px;margin-bottom:8px;color:#c3cfb8}.noticeEditor textarea{width:100%;font-family:inherit;color:#e7e8d9;background:#102019;border:1px solid #ffffff20;border-radius:10px;padding:12px;resize:vertical;min-height:92px;font-size:13px}.noticeEditor>div{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}.noticeEditor button{font-size:12px;padding:9px 13px}.noticeEditor small{display:block;color:#90a38e;font-size:10px;margin:10px 0 20px;line-height:1.6}#endedOverlay{position:fixed;inset:62px 0 0;background:#102018e8;z-index:30;display:flex;align-items:center;justify-content:center;color:#e4d6b5;padding:30px;text-align:center}.worldTop h2{font-size:15px}.worldEyebrow{font-size:8px}@media(max-width:900px){.roleBadge{display:none}.worldTools{max-width:70%}.hallDialog{padding:20px}.worldTools button{padding:8px}.seatBadge{display:none}.worldTop{gap:10px}.worldTop h2{font-size:13px}.worldTools{max-width:73%}.inviteStrip{align-items:flex-start;flex-direction:column}}@media(max-width:600px){.hallDialog{padding:18px;width:calc(100% - 20px);border-radius:16px}.dialogHead h2{font-size:19px}.miniLabel{font-size:8px}.dressingLayout{grid-template-columns:1fr;gap:16px}.avatarPreview{min-height:260px}.avatarHead{top:45px}.avatarBody{top:120px}.avatarLegs{top:206px}.avatarHalo{top:12px}.avatarPreview>span{display:none}.sourceGrid{grid-template-columns:1fr;gap:12px}.sourceGrid video{max-height:170px}.worldTop{flex-direction:column;align-items:flex-start;gap:8px}.worldTools{max-width:100%;justify-content:flex-start}.worldTools button{font-size:9px;padding:7px 8px}.worldEyebrow{display:none}.worldTop h2{margin:0;font-size:12px}.programState{font-size:9px}.stage>.controls{padding:7px;gap:4px}header #copyPresenterBtn{display:none}.roleBadge{display:none}.dialogFoot{align-items:flex-start}.inviteStrip>div{flex-wrap:wrap}.dialogHead{margin-bottom:14px}.staffGuide{padding:12px}.sourceGrid h3{font-size:12px}}
+
+.largeProgram{width:min(1100px,calc(100% - 24px))}.largeProgram video{width:100%;aspect-ratio:16/9;object-fit:contain;background:#000;border-radius:10px;display:block}.largeProgram p{font-size:11px;color:#a7b7a3}.avatarLegs{background:#536759;box-shadow:36px 0 0 #536759}button:focus-visible,textarea:focus-visible{outline:2px solid #dcc58c;outline-offset:3px}
+#presencePanel{position:absolute;right:20px;top:132px;z-index:7;width:224px;background:#102019e8;border:1px solid #c4ae7333;border-radius:13px;backdrop-filter:blur(9px);overflow:hidden;box-shadow:0 10px 30px #0002}#presenceToggle{display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px 12px;border-radius:0;background:transparent;color:#d5decf;font-size:11px;gap:10px}#presenceToggle b{color:#d1bd87;font-size:11px}#presenceList{list-style:none;margin:0;padding:2px 11px 8px;max-height:164px;overflow:auto}#presenceList li{display:flex;align-items:center;gap:7px;font-size:11px;padding:7px 0;border-top:1px solid #ffffff08}#presenceList li span{flex:1;min-width:0;word-break:break-all}#presenceList li small{font-size:9px;color:#b2a77e;white-space:nowrap}.presenceDot{display:inline-block;flex:0 0 5px;width:5px;height:5px;background:#69c18c;border-radius:50%}.presenceCollapsed #presenceList{display:none}.participants{top:350px}.worldTools{max-width:80%}#largeBtn{background:#d9c08b;color:#14271a;font-weight:700;border-color:#e8d2a0}.largeProgram{width:min(1320px,calc(100% - 20px));padding:18px}.largeProgram .dialogHead{align-items:center;margin-bottom:12px}.largeProgram h2{margin:0;font-size:18px}.largeProgram h2 small{font-size:11px;color:#b7c5b3;font-weight:400;margin-left:9px}.largeProgram:fullscreen{border-radius:0;width:100%;height:100%;max-height:100%;box-sizing:border-box;display:flex;flex-direction:column}.largeProgram:fullscreen video{flex:1;min-height:0;aspect-ratio:auto}.largeProgram video{max-height:74dvh}.largeProgram:fullscreen video{max-height:none}#largeFull{margin-left:auto;font-size:12px}.stage>.controls #largeDock{color:#e7ce97;border:1px solid #cbb07444;background:#283a2b}aside.collapsed{height:40px;width:250px;border-radius:12px}aside.collapsed h3{min-height:39px;border:0}#toggleChat{font-size:11px;white-space:nowrap}.devicePanel{border:1px solid #c4b27633;background:#0e2117;border-radius:14px;padding:16px;margin:18px 0}.devicePanel>h3{font-size:14px;margin:0 0 14px;color:#e0d5b3}.deviceGrid{display:grid;grid-template-columns:1fr 1.2fr;gap:18px}.deviceGrid video{width:100%;aspect-ratio:16/9;background:#030c07;border-radius:9px;object-fit:contain}.deviceGrid span{font-size:11px;color:#a5b39b;display:block;margin-top:7px}.deviceChoices label{display:block;font-size:11px;color:#b8c8ae;margin:0 0 7px}.deviceChoices select,.comboPanel select{font:inherit;font-size:12px;background:#193326;color:#e2e9d9;border:1px solid #ffffff20;border-radius:9px;padding:10px;width:100%;margin-bottom:12px}.deviceChoices>div{display:flex;gap:6px;flex-wrap:wrap}.deviceChoices button{font-size:11px;padding:9px}.deviceChoices small{font-size:10px;color:#819e84;display:block;margin-top:10px}.extraSources section>button+button{margin-top:8px}.comboPanel{border:1px solid #d5b76c44;border-radius:14px;padding:16px;margin-bottom:20px;background:#c0a75c0b}.comboPanel h3{font-size:14px;color:#dfcb93;margin:0 0 7px}.comboPanel p{font-size:12px;color:#a9bca3;margin:0 0 14px;line-height:1.7}.comboActions{display:grid;grid-template-columns:90px 1fr 1.5fr;gap:10px;align-items:center}.comboActions label{font-size:11px}.comboActions select{margin:0}.comboActions button{font-size:12px}.comboPanel small{font-size:10px;display:block;color:#819e84;margin-top:11px}.comboPanel button:disabled{opacity:.45;cursor:default}.adminDialog{width:min(960px,calc(100% - 20px))}.inviteStrip button:first-child{background:#c4a866;color:#172719}.largeProgram .dialogHead>button{font-size:12px}.worldTop h2{font-size:13px}@media(max-width:900px){#presencePanel{top:140px;right:14px;width:200px}#presenceList{max-height:130px}.worldTools{max-width:90%}.deviceGrid{grid-template-columns:1fr 1.2fr}.comboActions{grid-template-columns:1fr 1fr}.comboActions label{grid-column:1/-1}.largeProgram h2 small{display:none}}@media(max-width:600px){#presencePanel{top:127px;right:10px;width:170px}#presenceToggle{font-size:10px;padding:8px}#presenceList{max-height:99px;padding:0 9px 6px}#presenceList li{font-size:10px;padding:5px 0}#presenceList li small{font-size:8px}.worldTools{max-width:100%}.worldTools button{font-size:8px;padding:6px}.deviceGrid{grid-template-columns:1fr}.deviceGrid video{max-height:180px}.comboActions{grid-template-columns:1fr}.comboActions label{grid-column:auto}.largeProgram{padding:12px}.largeProgram h2{font-size:14px}#largeFull{font-size:10px;padding:8px}.largeProgram video{max-height:70dvh}.participants{top:258px}.stage>.controls{bottom:10px;flex-wrap:wrap}.stage>.controls button{font-size:9px}.programState{display:none}aside.collapsed{width:215px;height:38px;bottom:82px}aside.collapsed h3{min-height:37px}.worldTop h2{font-size:12px}}
+
+.speakerLinkBox{background:#0d2117;border:1px solid #d2b77733;border-radius:12px;padding:13px;margin-bottom:13px}.speakerLinkBox label{display:block;font-size:12px;color:#ddcd9a;margin-bottom:9px}.speakerLinkBox>div{display:flex;gap:8px}.speakerLinkBox input{font-size:11px;min-height:0;padding:10px;min-width:0;color:#b3c5ad}.speakerLinkBox button{font-size:11px;flex-shrink:0;background:#c5a96d;color:#182a1c}.speakerLinkBox small{display:block;font-size:10px;color:#91a28a;margin-top:8px;line-height:1.6}@media(max-width:600px){.speakerLinkBox>div{flex-direction:column}}
+.largeProgram.viewportFull{position:fixed;inset:0;margin:0;width:100dvw;height:100dvh;max-height:100dvh;max-width:100dvw;border-radius:0;box-sizing:border-box;display:flex;flex-direction:column}.largeProgram.viewportFull video{flex:1;min-height:0;max-height:none;aspect-ratio:auto}
+#micMeter{position:absolute;right:20px;top:340px;z-index:7;width:224px;background:#102019ed;border:1px solid #c5af7533;border-radius:13px;padding:12px;backdrop-filter:blur(9px);color:#cdd9c6}#micMeter>div:first-child{display:flex;justify-content:space-between;gap:10px;font-size:11px;align-items:center}#micMeter b{font-size:11px;font-weight:500}#micMeter [data-mic-db]{font-size:11px;color:#b3c1a9;font-variant-numeric:tabular-nums}.micTrack{height:7px;overflow:hidden;background:#031008;border-radius:6px;margin:9px 0 7px}.micTrack i{display:block;height:100%;width:0;background:linear-gradient(90deg,#549c71,#a5c863 70%,#e3b24f 90%,#e8755e);transition:width .08s linear}#micMeter small{display:block;font-size:9px;color:#8fa589;line-height:1.5}#micMeter.speaking{border-color:#79b16b77}#micMeter.speaking [data-mic-db]{color:#a4df91}#micMeter button{font-size:10px;width:100%;padding:7px 9px;margin-top:7px;text-align:left;border:1px solid #ffffff12;background:#243d2c}#micMeter #soundEnable{background:#bda263;color:#142519;font-weight:700}.participants{top:558px}#watchPlace{background:#b1c3a9;color:#14251b;border-color:#d6dfcb88}.programState,#largeState{display:none}#unmuteBtn{display:none!important}.worldTools{max-width:85%}@media(max-width:900px){#micMeter{right:14px;top:316px;width:200px}.participants{top:518px}.worldTools button{font-size:9px;padding:7px}}@media(max-width:600px){#micMeter{top:282px;right:10px;width:170px;padding:9px}#micMeter button{font-size:9px;padding:6px}#micMeter>div:first-child{font-size:10px}#micMeter [data-mic-db]{font-size:10px}#micMeter small{font-size:8px}.participants{top:468px}.worldTools{max-width:100%}.worldTools button{font-size:8px;padding:6px}.worldBottom{max-width:55%}.worldBottom span{white-space:normal;line-height:1.5}}@media(max-height:600px) and (min-width:601px){#micMeter{top:auto;bottom:100px}.participants{top:275px;right:260px}}
+
+.audioBulk{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.audioBulk button{font-size:12px;padding:10px 13px}.adminMicList{max-height:300px;overflow:auto;border-top:1px solid #ffffff16}.micManageRow{display:flex;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid #ffffff12}.micManageRow>span{flex:1;min-width:0}.micManageRow b{font-size:13px;font-weight:500;word-break:break-all}.micManageRow small{font-size:10px;color:#adbd9d;margin-left:8px}.micManageRow em{font-style:normal;font-size:10px;color:#b5bc9d}.micManageRow button{font-size:11px;padding:8px 12px;min-width:95px}.pcManager{border:1px solid #cab77833;border-radius:13px;padding:16px;margin:20px 0;background:#c9af6608}.pcManager h3{font-size:14px;margin:0 0 14px;color:#dec88b}.pcManager>div{display:flex;justify-content:space-between;gap:15px;align-items:center;padding:11px 0;border-bottom:1px solid #ffffff0c}.pcManager span{font-size:12px}.pcManager small{display:block;color:#a0b093;font-size:10px;margin-top:5px}.pcManager button{font-size:11px}.pcManager p{font-size:11px;color:#98ad94;line-height:1.8;margin:12px 0 0}.computerShare{display:flex;align-items:center;gap:13px;margin:16px 0;padding:14px;border:1px solid #cab77833;border-radius:12px}.computerShare button{font-size:12px;background:#c7ac70;color:#192b1d;flex-shrink:0}.computerShare span{font-size:11px;color:#a7b59d;line-height:1.6}#computerAudioBtn{border:1px solid #b9c29b44;color:#e0d0a6;background:#2a3b2a}.walkPad{right:270px;bottom:106px;max-width:210px}.walkPad>.worldBottom{position:static;inset:auto;display:block;margin-top:6px;max-width:210px;pointer-events:none;text-align:center}.walkPad .worldBottom span{display:block;background:#102019db;border:1px solid #ffffff15;border-radius:10px;font-size:9px;padding:7px 9px;line-height:1.5;color:#c3d1b7;white-space:normal}.walkPad .worldBottom .worldStatus{display:none}.worldTools{max-width:85%}@media(max-width:900px){.walkPad{right:228px;bottom:110px;max-width:180px}.walkPad>.worldBottom{max-width:180px}}@media(max-width:600px){.walkPad{left:12px;right:auto;bottom:285px;max-width:155px}.walkPad>.worldBottom{max-width:155px}.walkPad .worldBottom span{font-size:8px;padding:6px;line-height:1.4}.micManageRow{flex-wrap:wrap;gap:8px}.micManageRow button{font-size:10px;min-width:86px}.micManageRow em{font-size:9px}.computerShare{flex-direction:column;align-items:flex-start}.pcManager>div{align-items:flex-start;flex-direction:column;gap:10px}.pcManager button{width:100%;text-align:left}.audioBulk button{font-size:10px;flex:1}.adminMicList{max-height:250px}.controls button{font-size:9px}.walkPad button{width:33px;height:30px}}
+
 </style>
-<script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
-</script>
+<style>.volumeRow{display:grid;grid-template-columns:minmax(120px,1fr) minmax(100px,2fr) 48px;gap:12px;align-items:center;margin:15px 0;font-size:14px}.volumeRow input{width:100%;accent-color:#658b70;padding:0;min-height:24px;border:0;background:transparent}.volumeRow output{text-align:right;font-variant-numeric:tabular-nums}.micManageRow{flex-wrap:wrap}.micManageRow .volumeRow{flex-basis:100%;margin:4px 0}.soundSettings,.backgroundSettings{padding:14px 20px;border:1px solid #d7dfd6;border-radius:16px;margin:16px 0}.backgroundGrid{display:grid;grid-template-columns:1fr 1fr;gap:20px}.backgroundGrid [hidden]{display:none!important}.backgroundGrid video{width:100%;aspect-ratio:16/9;background:#16261e;border-radius:12px}.backgroundGrid label,.backgroundGrid small{display:block;margin:10px 0}.backgroundGrid select,.backgroundGrid input{width:100%;max-width:100%}#mediaSettingsPanel{max-height:88vh;overflow:auto;width:min(940px,94vw)}#mediaSettingsPanel .dialogHead{position:sticky;top:-1px;background:#182d23;z-index:2;padding-bottom:12px}#mediaSettingsBtn{margin-top:5px}@media(max-width:650px){.backgroundGrid{grid-template-columns:1fr}.volumeRow{grid-template-columns:1fr 1fr 44px;gap:8px}}</style><style>.handRequests{padding:15px;border:1px solid #c9b37755;border-radius:12px;background:#bd9c4310}.handRequests h3{font-size:14px;margin:0 0 10px;color:#e6ce8c}.handRequests p{font-size:12px;color:#aabdac}.handRequest{display:flex;align-items:center;gap:8px;padding:10px 0}.handRequest b{font-size:13px;flex:1}.handRequest button{font-size:12px;padding:8px 12px}#speakingApproval{font-size:10px;max-width:190px;color:#dece9e;line-height:1.5}#raiseHandBtn{background:#aa8e4c;color:#fff4d5}.sourceGrid section button+button{margin-top:8px}.sourceGrid button.selected{background:#d0b16e;color:#13221a}</style><style>.presenterModes{padding:20px;border:1px solid #cbb37655;background:linear-gradient(130deg,#b69b5815,transparent);border-radius:15px;margin:18px 0}.modeHeading{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.modeHeading h3{font-size:16px;margin:0;color:#eee1be}.modeHeading strong{font-size:12px;color:#dac184;font-weight:500}.modeGrid{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:12px;margin:18px 0}.modeGrid>div{padding:13px;background:#ffffff05;border:1px solid #ffffff12;border-radius:12px}.modeGrid span{display:block;font-size:9px;letter-spacing:1.5px;color:#a8b7a5;margin-bottom:10px}.modeGrid button{width:100%;font-size:13px;padding:13px 8px;border:1px solid #cbb37644}.modeGrid button:disabled{opacity:.42;cursor:not-allowed}.modeGrid button.selected{background:#d5ba7c;color:#14271c;border-color:#e7d4a2}.modeGrid small{display:block;margin-top:10px;font-size:10px;color:#b2bea8}.presenterModes p{font-size:11px;line-height:1.8;color:#aebda8;margin:0}@media(max-width:650px){.modeGrid{grid-template-columns:1fr}.presenterModes{padding:15px}.modeGrid>div{padding:10px}.modeGrid span{margin-bottom:6px}}</style><style>.presenterQuickModes{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:5px;border:1px solid #c8b27855;border-radius:13px;background:#bc9f5210}.presenterQuickModes button{font-size:11px;padding:9px 10px;white-space:nowrap;border:1px solid #c6b47e33}.presenterQuickModes button:disabled{opacity:.4;cursor:not-allowed}.presenterQuickModes button.selected{background:#d5ba7c;color:#14271c;border-color:#ecd29a;box-shadow:0 0 0 1px #d5ba7c44}.presenterQuickModes.hidden{display:none}@media(max-width:650px){.presenterQuickModes{flex-basis:100%;justify-content:center}.presenterQuickModes button{flex:1;font-size:10px;padding:9px 5px}}</style><style>#micMeter{top:clamp(230px,calc(100dvh - 470px),340px)}#micMeter .navigationGuide{display:grid;gap:5px;margin-top:12px;padding:11px 10px;border:1px solid #c5af7544;border-radius:3px;background:#182d22;color:#d9ddca;line-height:1.5}#micMeter .navigationGuide b{font-size:10px;color:#d9c48f;margin-bottom:2px}#micMeter .navigationGuide span{font-size:10px}#micMeter .navigationGuide [hidden]{display:none}@media(max-width:600px){#micMeter{top:230px}#micMeter .navigationGuide{padding:8px;margin-top:9px;gap:3px}#micMeter .navigationGuide span{font-size:9px}}@media(max-height:600px) and (min-width:601px){#micMeter{top:auto;bottom:135px}}</style><style>#recordingPanel{width:min(960px,94vw)}#recordingPreview{display:block;width:100%;max-height:45dvh;object-fit:contain;aspect-ratio:16/9;background:#07160f;border:1px solid #c7b37a44;border-radius:12px}.recordingToolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:16px 0}.recordingToolbar button{font-size:13px}.recordingToolbar button:disabled{opacity:.4;cursor:not-allowed}#recordingLive{font-size:12px;color:#edaaa3}#recordingTime{font-variant-numeric:tabular-nums}#recordingStatus{font-size:13px;color:#d7caa6;line-height:1.8}#recordingFiles{display:grid;gap:10px}.recordingDownload{display:block;padding:13px;border:1px solid #bca56266;border-radius:10px;background:#a68c4815;color:#e5d4a5;text-decoration:none;font-size:13px}#recordHallBtn.recording{background:#8d302a;color:#fff1e8;border-color:#e4a499}#recordingFilesEmpty{font-size:12px;color:#a7b89e}</style><link rel="stylesheet" href="./backstage.css"><link rel="stylesheet" href="./chapel.css">
+<link rel="stylesheet" href="./meeting-console.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700&amp;display=swap&amp;text=%EA%B0%80%EC%83%81%EA%B3%B5%EA%B0%84%EC%9E%85%EC%9E%A5%ED%95%98%EA%B8%B0">
+<link rel="stylesheet" href="./prayer.css">
+<link rel="stylesheet" href="./verse-cards.css">
+<style id="dressingRoomStyle">
+#staffPanel{width:min(920px,calc(100% - 30px));background:linear-gradient(160deg,#1d1914 0%,#15120f 60%,#100e0b 100%);border:1px solid #d8b26a40;box-shadow:0 40px 120px #000c,inset 0 1px 0 #ffffff10}
+#staffPanel .dialogHead h2{font-weight:600;letter-spacing:-.6px;color:#f3e7c9}
+#staffPanel .miniLabel{color:#d8b26a;letter-spacing:3px}
+#staffPanel .dressingLayout{grid-template-columns:300px 1fr;gap:28px}
+#staffPanel .avatarPreview{min-height:400px;border-radius:18px;overflow:hidden;background:#1a1612;border:1px solid #d8b26a33;box-shadow:inset 0 0 60px #0008}
+#staffPanel .avatarPreview>span{z-index:4;bottom:12px;font-size:11px;letter-spacing:.5px;color:#d9c9a3cc;pointer-events:none}
+#staffPanel .dressingOptions section{border-bottom:1px solid #d8b26a1c}
+#staffPanel .dressingOptions h3{font-size:11px;letter-spacing:1.2px;color:#cdb98d;font-weight:600}
+#staffPanel .officeChoices{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#staffPanel .officeChoices button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:11px 12px;border-radius:12px;background:#ffffff07;border:1px solid #ffffff14;color:#e9e1cc;font-size:13px;text-align:left;transition:background .2s,border-color .2s,transform .15s}
+#staffPanel .officeChoices button:hover:not(:disabled){background:#d8b26a14;border-color:#d8b26a55;transform:translateY(-1px)}
+#staffPanel .officeChoices button.selected{background:linear-gradient(135deg,#d8b26a,#b8914c);color:#1a140e;border-color:#f0d495}
+#staffPanel .officeChoices button small{font-size:10px;opacity:.7}
+#staffPanel .officeChoices button:disabled{opacity:.35;cursor:not-allowed}
+#staffPanel .swatch{width:30px;height:30px;border:2px solid #ffffff22;transition:transform .15s}
+#staffPanel .swatch:hover{transform:scale(1.1)}
+#staffPanel .swatch.selected{outline-color:#d8b26a}
+#staffPanel .accessories button{border-radius:999px;background:#ffffff07;border:1px solid #ffffff14;color:#e9e1cc}
+#staffPanel .accessories button.selected{background:#d8b26a;color:#1a140e;border-color:#f0d495}
+#staffPanel .dialogFoot{border-top-color:#d8b26a22}
+#staffPanel #avatarSave{background:linear-gradient(135deg,#e3c07a,#b8914c);color:#1a140e;border-radius:999px;padding:11px 22px;font-weight:600}
+@media(max-width:700px){#staffPanel .dressingLayout{grid-template-columns:1fr}#staffPanel .avatarPreview{min-height:300px}#staffPanel .officeChoices{grid-template-columns:repeat(2,1fr)}}
+</style>
+<link rel="stylesheet" href="./laptop-studio.css"><link rel="stylesheet" href="./guestbook.css"><link rel="stylesheet" href="./clay-entry.css"><link rel="stylesheet" href="./game-ui.css">
+<link rel="stylesheet" href="./hamkke2-ui.css">
 </head>
 <body>
-<div id="app"></div>
-<div class="hud">
-  <div class="card"><h1>함께하장 2.0</h1><p>조이스틱/WASD 이동 · 점프 버튼/스페이스<br>드래그 회전 · 두 손가락 핀치 줌 · 빈 좌석 터치해 앉기</p></div>
-  <div class="card badge" id="quality">품질 자동</div>
-</div>
-<div id="toast"></div>
-<div id="mediaBar">
-  <button id="shareBtn" aria-pressed="false">내 화면 공유</button>
-  <button id="camBtn" aria-pressed="false">내 카메라</button>
-  <button id="micBtn" aria-pressed="false">마이크 켜기</button>
-  <span class="note">다른 참가자 연결은 아직 없음 · 내 화면에만 표시</span>
-</div>
-<div id="joy"><div id="joyKnob"></div></div>
-<div class="actions">
-  <button id="viewToggle" class="small">눈높이로 보기</button>
-  <button id="stand" class="small">일어나기</button>
-  <button id="speak" class="small">발언하기</button>
-  <button id="jump">점프</button>
-</div>
-<script type="module">
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const toastEl=document.getElementById('toast'), qualityEl=document.getElementById('quality');
-let toastTimer;
-function toast(m){toastEl.textContent=m;toastEl.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.classList.remove('show'),2400);}
+<!-- ================= 입장 화면 ================= -->
+<section id="lobby">
+  <div class="card"><div class="eyebrow">✦ TOGETHER HALL 2.0</div>
+    <h1 id="lobbyTitle">함께하장<span class="hk2-ver">2.0</span></h1>
+    <p id="lobbyDesc">이름을 정하고 함께할 회의장에 들어오세요.</p>
 
-const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.setSize(innerWidth,innerHeight);
-renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-document.getElementById('app').appendChild(renderer.domElement);
+    <div class="field">
+      <label for="nameInput">이곳에서 불릴 이름</label>
+      <input id="nameInput" maxlength="16" placeholder="편한 이름을 입력하세요">
+    </div>
 
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x14101f);
-scene.fog=new THREE.Fog(0x14101f,20,46);
-const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,100);
+    <section id="channelDirectory" hidden aria-label="입장 채널 선택"><h2>채널 선택</h2><div id="channelOptions"></div></section>
+    <div id="deviceCheckSlot"></div>
+    <div id="hostFields">
+      <div class="field">
+        <label for="titleInput">회의장 제목</label>
+        <input id="titleInput" maxlength="40" placeholder="예: 회의장 이름">
+      </div>
+      <button class="primary" style="width:100%" id="createBtn" aria-label="가상공간 입장하기"><span class="entryLabel">가상공간 입장하기</span></button>
+      <div class="hint">세미나실을 열고 링크를 나눌 수 있어요.</div>
+      <button type="button" id="planRooms" class="tourBtn">대규모 모임 · 6개 채널 관리</button>
+    </div>
 
-scene.add(new THREE.HemisphereLight(0xcfc8ff,0x241a33,.95));
-const key=new THREE.DirectionalLight(0xfff2e0,1.6);
-key.position.set(4,9,5); key.castShadow=true; key.shadow.mapSize.set(1024,1024);
-key.shadow.camera.left=-12;key.shadow.camera.right=12;key.shadow.camera.top=12;key.shadow.camera.bottom=-12;
-scene.add(key);
+    <div id="joinFields" class="hidden">
+      <button class="primary" style="width:100%" id="joinBtn" aria-label="가상공간 입장하기"><span class="entryLabel">가상공간 입장하기</span></button>
+      <div class="hint">입장 코드: <b id="joinCode"></b></div>
+    </div>
+    <button class="tourBtn" id="tourBtn" type="button">먼저 둘러보기 <span>↗</span></button><button class="tourBtn" type="button" data-open-bible>성경 전체 검색 · 말씀 뽑기</button><div class="err" id="lobbyErr"></div><small class="artworkNote">배경은 공간의 분위기를 담은 그림입니다. 회의 기능은 입장 후 사용할 수 있어요.</small>
+  </div>
+</section>
 
-/* ---------- room ---------- */
-const BOUND={x:8.2,zMin:-7.1,zMax:7.6};
-const floor=new THREE.Mesh(new THREE.CircleGeometry(17,48),new THREE.MeshStandardMaterial({color:0x241b3a,roughness:.9}));
-floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; scene.add(floor);
-// carpet aisle
-const carpet=new THREE.Mesh(new THREE.PlaneGeometry(2.2,10),new THREE.MeshStandardMaterial({color:0x35265a,roughness:1}));
-carpet.rotation.x=-Math.PI/2; carpet.position.set(0,.01,1.6); carpet.receiveShadow=true; scene.add(carpet);
-// walls (visual boundary)
-const wallMat=new THREE.MeshStandardMaterial({color:0x1d1533,roughness:.95,side:THREE.DoubleSide});
-function wall(w,h,x,y,z,ry){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),wallMat);m.position.set(x,y,z);m.rotation.y=ry;m.receiveShadow=true;scene.add(m);}
-wall(17,6,0,3,-8,0); wall(17,6,0,3,8.4,Math.PI); wall(16.4,6,-8.6,3,.2,Math.PI/2); wall(16.4,6,8.6,3,.2,-Math.PI/2);
+<!-- ================= 방 화면 ================= -->
+<section id="room" class="hidden">
+  <header>
+    <span class="badge" id="liveBadge"><span class="dot"></span><span id="liveText">대기 중</span></span>
+    <div class="title" id="roomTitle">모임</div>
+    <span class="viewers" id="viewerCount">👥 0명 함께하는 중</span>
+    <span class="roleBadge" id="roleBadge">참여자</span><button id="copyPresenterBtn" class="hidden">강연 초대</button><button id="copyBtn">🔗 초대 링크 복사</button>
+  </header>
 
-const STAGE={x:5,zMin:-7.75,zMax:-3.25,h:.5};
-const stage=new THREE.Mesh(new THREE.BoxGeometry(10,.5,4.5),new THREE.MeshStandardMaterial({color:0x3a2b5c,roughness:.7}));
-stage.position.set(0,.25,-5.5); stage.receiveShadow=true; stage.castShadow=true; scene.add(stage);
-const stageEdge=new THREE.Mesh(new THREE.BoxGeometry(10,.08,.12),new THREE.MeshStandardMaterial({color:0xff7a59,emissive:0xff7a59,emissiveIntensity:.8}));
-stageEdge.position.set(0,.52,-3.28); scene.add(stageEdge);
-// steps up to stage (center)
-const steps=new THREE.Mesh(new THREE.BoxGeometry(2,.25,.7),new THREE.MeshStandardMaterial({color:0x46336e,roughness:.8}));
-steps.position.set(0,.125,-2.9); steps.castShadow=true; steps.receiveShadow=true; scene.add(steps);
+  <div class="stage">
+    <details id="roomTransfer" hidden><summary>다른 방으로 이동</summary><div id="transferOptions"></div></details>
+    <button type="button" id="seatLaptop" hidden>내 노트북</button>
+    <div id="channelAlert" role="alert" hidden><strong>채널 공지</strong><p></p><button type="button">닫기</button></div>
+    <button id="prayerTab" aria-controls="prayerPanel" aria-expanded="false">기도제목</button>
+    <section id="prayerPanel" aria-label="함께 기도하기" hidden>
+      <div class="prayerHead"><strong>함께 기도하기</strong><button id="prayerClose" aria-label="기도제목 닫기">닫기</button></div>
+      <form id="prayerForm" hidden><label for="prayerInput">나의 기도제목</label><textarea id="prayerInput" maxlength="180" rows="2" required></textarea><button>기도제목 올리기</button></form>
+      <div id="prayerRows"></div>
+    </section>
+    <div id="presenterRearControls" aria-label="강연대 송출 버튼" hidden></div>
+    <nav id="adminRail" aria-label="관리자 도구" hidden>
+      <button type="button" data-menu="invite"><span aria-hidden="true">✉️</span>초대</button>
+      <button type="button" data-menu="operate"><span aria-hidden="true">🎛️</span>강당 운영</button>
+    </nav>
+    <section class="meetingPane" id="adminRailPane" hidden><header><h3></h3><button data-dismiss>닫기</button></header><div id="railActions"></div></section>
+    <nav id="meetingBar" aria-label="회의 도구">
+      <button id="roleAction">내 자리</button><button data-menu="sound">내 장치</button>
+      <button data-menu="people">참가자</button><button id="barChat">채팅</button><button data-menu="movement">동작</button><div class="viewSplit" role="group" aria-label="시야"><button type="button" id="cameraPerspective" aria-label="내 모습 보기" title="내 모습 보기"><img class="clayControlIcon" src="./icons/camera.png" alt="" draggable="false"></button><button type="button" id="quickView" data-menu="view" aria-label="시야 메뉴" aria-expanded="false" aria-controls="viewPane">시야 <i aria-hidden="true"></i></button></div><button data-menu="more">메뉴</button>
+    </nav>
+    <section class="meetingPane" id="viewPane" hidden><header><h3>시야 변경</h3><button data-dismiss>닫기</button></header><div class="compactTools"></div></section>
+    <section class="meetingPane" id="devicePane" hidden><header><h3>내 장치</h3><button data-dismiss>닫기</button></header>
+      <div class="checkTabs"><button id="roomSound">오디오</button><button id="roomCamera">비디오</button></div>
+    </section>
+    <section class="meetingPane" id="peoplePane" hidden><header><h3>참가자 <span id="roomCount"></span></h3><button data-dismiss aria-label="참가자 목록 닫기">닫기</button></header><div id="memberList"></div></section>
+    <section class="meetingPane" id="movementPane" hidden><header><h3>동작 · 자리</h3><button data-dismiss>닫기</button></header><div id="sceneControlsMount"></div></section>
+    <section class="meetingPane" id="morePane" hidden><header><h3>회의 도구</h3><button data-dismiss>닫기</button></header><div id="extraActions"></div></section>
+    <video id="sharedStage" autoplay muted playsinline hidden></video>
+    <div id="movementPad"><span id="movementHint">조이스틱으로 움직여보세요</span><div id="joystick" aria-label="이동 조이스틱"><i></i></div></div>
+    <button id="mobileTools" aria-controls="micMeter presencePanel" aria-expanded="false">예배실 도구</button>
+    <div id="world" aria-label="3D 예배당. 드래그로 주변을 둘러보고 자리를 선택하면 앉을 수 있어요."><div class="worldLoading" id="worldLoading">예배당을 준비하고 있어요…</div></div><div class="worldTop"><div><span class="worldEyebrow">TOGETHER CHAPEL</span><h2>함께 있는 예배당</h2></div><div class="worldTools"><span class="seatBadge">50 SEATS</span><button id="watchPlace">👀 화면 보기 · 자리 이동</button><button id="largeBtn">📺 화면 크게 보기</button><button id="rearBtn" title="뒤쪽 공간 바라보기">뒤쪽 보기</button><button id="frontBtn" title="위층 객석 계단에서 강단 내려다보기">계단에서 보기</button><button id="viewBtn" title="시점 전환">내 모습 보기</button><button id="standBtn">일어서기</button></div></div><div id="helpActiveBanner" class="hidden">관리자 원격 설정 도움 중 <button id="helpStopBanner">원격 도움 중지</button></div><div id="micMeter" title="디지털 마이크 입력 음량입니다. 0 dBFS가 최대이며 주변 소음의 실제 dB 값과는 다릅니다."><div><b>내 마이크</b><span data-mic-db>— dBFS</span></div><div class="micTrack"><i data-mic-fill></i></div><small data-mic-state>마이크 연결 전</small><button id="personalMic">🎤 내 마이크 연결</button><button id="mediaSettingsBtn">🎚 음향 · 카메라 배경</button><button id="soundEnable">🔈 소리 켜기</button><small id="audioState">소리를 켜 주세요.</small><div class="navigationGuide" aria-label="예배당 이용 안내"><b>이용 안내</b><span id="walkHint">드래그로 둘러보기</span><span>단과 번호를 골라 앉기</span><span id="worldStatus" hidden>나의 자리에서 함께해요</span></div></div><section id="presencePanel" aria-label="실시간 접속자"><button id="presenceToggle" aria-expanded="true"><span>🟢 실시간 접속자</span><b id="presenceCount">0명</b></button><ul id="presenceList" aria-live="polite" aria-relevant="additions removals"></ul></section>
+    <div class="screen">
+      <video id="video" autoplay playsinline></video>
+      <div class="placeholder" id="placeholder">
+        <div class="big">🕊️</div>
+        <div id="placeholderText">진행자를 기다리는 중이에요…</div>
+      </div>
+      <button class="primary hidden" id="unmuteBtn">🔊 소리 켜기</button>
+      <div id="floatLayer"></div>
+    </div>
 
-/* big screen (Jitsi overlay placeholder) */
-const screenGroup=new THREE.Group();
-const screenFrame=new THREE.Mesh(new THREE.BoxGeometry(7.4,4,.18),new THREE.MeshStandardMaterial({color:0x0d0a18,roughness:.4}));
-screenFrame.castShadow=true;
-const screenFace=new THREE.Mesh(new THREE.PlaneGeometry(7,3.6),new THREE.MeshStandardMaterial({color:0x1d2b52,emissive:0x2a4a8f,emissiveIntensity:.55}));
-screenFace.position.z=.1; screenGroup.add(screenFrame,screenFace);
-screenGroup.position.set(0,3.1,-7.7); scene.add(screenGroup);
+    <div id="participants" class="participants"></div><div id="tourNotice" class="hidden">둘러보기 중이에요. 실제 모임은 회의장을 열고 초대해 주세요. <button id="backLobby">회의장 열기 →</button></div>
+    <div class="controls">
+      <div id="hostControls" class="controls hidden">
+        <button id="manageAudioBtn" class="hidden">🎚 음성 관리</button><button id="adminOpen">🎛 송출 관리</button>
+        <button id="micBtn">🎤 관리자 마이크 켜기</button>
+        
+        <button id="recordHallBtn" class="hidden">⏺ 뒤에서 보기 녹화</button><button class="danger" id="endBtn">⏹ 현재 채널 종료</button>
+      </div>
+      <div id="viewerControls" class="controls hidden">
+        <button id="raiseHandBtn" class="hidden">✋ 손들기 · 발언 요청</button><span id="speakingApproval" class="hidden"></span><button id="guestCamBtn">📷 카메라 켜기</button><button id="guestMicBtn">🎤 마이크 켜기</button><button id="leaveBtn">나가기</button><button id="fullBtn">⛶ 전체화면</button>
+      </div>
+      <button id="backstageBtn" class="hidden">💬 관리자·강연</button><button id="presenterOpen" class="hidden">🎙 방송 화면 연결</button><div id="presenterQuickModes" class="presenterQuickModes hidden" role="group" aria-label="강연 송출 화면 전환"><button id="dockModeCamera" title="카메라만 예배당에 송출" disabled>카메라만 송출</button><button id="dockModeSlides" title="PPT만 예배당에 송출" disabled>PPT만 송출</button><button id="dockModeCombo" title="카메라와 PPT를 함께 예배당에 송출" disabled>카메라 + PPT 송출</button></div><button id="computerAudioBtn" class="hidden">💻 PC 소리 송출</button><button id="largeDock">📺 크게 보기</button><div class="programState">송출 · <span id="programState">안내 화면</span></div><div class="spacer"></div>
+      <div class="reacts">
+        <button data-emoji="🙏" title="아멘">🙏</button>
+        <button data-emoji="❤️">❤️</button>
+        <button data-emoji="👍" title="최고">👍</button>
+        <button data-emoji="😄" title="웃음">😄</button><button data-emoji="😢" title="슬픔">😢</button><button data-emoji="🎂" title="케이크">🎂</button>
+        <button data-emoji="👏">👏</button>
+        <button data-emoji="🔥">🔥</button>
+      </div>
+    </div>
+  </div>
 
-function makeLabel(text,scale=1){
-  const c=document.createElement('canvas');c.width=512;c.height=128;
-  const g=c.getContext('2d');
-  g.fillStyle='rgba(13,10,24,.85)';g.beginPath();g.roundRect(70,18,372,92,46);g.fill();
-  g.fillStyle='#fff';g.font='700 56px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';
-  g.fillText(text,256,66);
-  const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthTest:false}));
-  spr.scale.set(1.5*scale,.375*scale,1); return spr;
-}
-const screenLabel=makeLabel('화상회의 스크린',1.7); screenLabel.position.set(0,3.1,-7.45); scene.add(screenLabel);
+  <aside>
+    <h3><button id="toggleChat" aria-label="채팅 접기 또는 펼치기">💬 실시간 채팅 ▾</button> <span class="viewers" id="viewerCount2" style="display:inline"></span></h3>
+    <div id="chatReactions" role="group" aria-label="아바타 이모지"></div>
+    <div class="chatConversation">
+      <div id="chatLog"></div>
+      <div id="chatGestures" role="group" aria-label="아바타 동작">
+        <button type="button" data-action="wave" aria-label="손 흔들어 인사"><span aria-hidden="true">👋</span>인사</button>
+        <button type="button" data-action="cheer" aria-label="깡충 응원"><span aria-hidden="true">🙌</span>응원</button>
+      </div>
+    </div>
+    <form class="chatInput" id="chatForm">
+      <input id="chatInput" maxlength="200" placeholder="메시지를 입력하세요" autocomplete="off">
+      <button class="primary">전송</button>
+    </form>
+  </aside>
+</section>
 
-/* ---------- GLB props (with fallbacks) ---------- */
-const loader=new GLTFLoader();
-const loadGLB=url=>new Promise(r=>loader.load(url,g=>r(g.scene),undefined,()=>r(null)));
-function normalizeHeight(obj,targetH){
-  const box=new THREE.Box3().setFromObject(obj),size=box.getSize(new THREE.Vector3());
-  if(size.y>0)obj.scale.setScalar(targetH/size.y);
-  obj.position.y-=new THREE.Box3().setFromObject(obj).min.y;
-  obj.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-  return obj;
-}
-function fallbackPodium(){const g=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color:0x8a5a3b,roughness:.6});
-  const b=new THREE.Mesh(new THREE.BoxGeometry(.7,1.15,.55),mat);b.position.y=.575;
-  const t=new THREE.Mesh(new THREE.BoxGeometry(.85,.08,.65),mat);t.position.y=1.18;t.rotation.x=-.18;
-  g.add(b,t);g.traverse(o=>{if(o.isMesh)o.castShadow=true;});return g;}
-function fallbackSpotlight(){const g=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color:0x2b2b33,roughness:.4,metalness:.6});
-  const p=new THREE.Mesh(new THREE.CylinderGeometry(.05,.07,2.6,12),mat);p.position.y=1.3;
-  const h=new THREE.Mesh(new THREE.CylinderGeometry(.22,.3,.5,16),mat);h.position.y=2.75;h.rotation.x=.9;
-  g.add(p,h);g.traverse(o=>{if(o.isMesh)o.castShadow=true;});return g;}
+<dialog id="verseDesk" aria-labelledby="verseHeading">
+ <header><h2 id="verseHeading">오늘의 말씀 카드</h2><button type="button" id="verseClose" aria-label="말씀 카드 닫기">닫기</button></header>
+ <label class="verseEditionField" for="verseEdition">성경 번역본 <select id="verseEdition"><option value="nkrv">개역개정</option><option value="woori">우리말성경</option><option value="rnksv">새번역</option><option value="kjv">영어성경 (KJV)</option></select></label>
+ <button type="button" class="versePrimary" data-open-bible style="width:100%;margin-top:14px">성경 전체 검색 · 말씀 뽑기 (개역한글)</button>
+ <details id="verseFinder"><summary>기존 말씀카드 10개에서 찾기</summary>
+ <label for="verseQuery">장절 또는 본문 단어</label><input id="verseQuery" type="search" placeholder="예: 시 56:3, 두려움, rest" maxlength="100">
+ <small id="verseMatchCount" role="status"></small><div id="verseMatches"></div></details>
+ <form id="verseDraw"><label for="verseMood">오늘의 기분</label><select id="verseMood"></select>
+ <label for="verseNote">오늘 마음에 남은 일 <small>(선택)</small></label><textarea id="verseNote" rows="2" maxlength="240" placeholder="지금 마음을 한두 문장으로 적어 보세요."></textarea>
+ <button class="versePrimary">말씀 카드 뽑기</button></form>
+ <div id="verseResult" hidden><canvas id="verseArtwork" width="1080" height="1440" role="img"></canvas>
+ <div class="verseActions"><button id="verseAgain">다시 뽑기</button><a id="verseDownload" class="versePrimary" download>PNG 저장</a></div></div>
+ <a class="verseReading" href="https://www.duranno.com/qt/" target="_blank" rel="noopener noreferrer">오늘의 묵상 읽기 ↗</a>
+</dialog>
+<dialog class="hallDialog" id="feedbackDialog" aria-labelledby="feedbackTitle"><form id="feedbackForm">
+  <div class="dialogHead"><h2 id="feedbackTitle">개발자에게 한마디</h2><button type="button" data-close="feedbackDialog" aria-label="닫기">닫기</button></div>
+  <label for="feedbackReaction">오늘의 반응</label><select id="feedbackReaction"><option>좋았어요</option><option>이런 기능이 필요해요</option><option>불편했어요</option></select>
+  <label for="feedbackMessage">남기고 싶은 말</label><textarea id="feedbackMessage" rows="4" maxlength="1000" required></textarea>
+  <small>의견은 개발자용 Google 시트에 정리돼요.</small><p id="feedbackResult" role="status"></p><button class="primary" id="feedbackSubmit">의견 남기기</button>
+  </form></dialog>
+  <dialog id="staffPanel" class="hallDialog staffDialog" aria-labelledby="staffTitle"><div class="dialogHead"><div><span class="miniLabel">DRESSING ROOM</span><h2 id="staffTitle">캐릭터 꾸미기</h2></div><button data-close="staffPanel" aria-label="닫기">✕</button></div><div class="dressingLayout"><div class="avatarPreview" id="avatarPreview" data-accessory="none"><div class="avatarHalo"></div><div class="avatarHead"><i></i><i></i><div class="avatarHair"></div><div class="avatarGlasses">○─○</div><div class="avatarCap"></div></div><div class="avatarBody"></div><div class="avatarLegs"></div><span>드래그해서 돌려보기</span></div><div class="dressingOptions"><section><h3>클레이 친구들</h3><div class="officeChoices clayChoices"><button data-office="boy"><b>🧒 소년</b></button><button data-office="girl"><b>👧 소녀</b></button><button data-office="bear"><b>🐻 곰</b></button><button data-office="rabbit"><b>🐰 토끼</b></button><button data-office="cat"><b>🐱 고양이</b></button><button data-office="sheep"><b>🐑 양</b></button><button data-office="chick"><b>🐥 병아리</b></button><button data-office="strawberry"><b>🍓 딸기</b></button><button data-office="tangerine"><b>🍊 귤</b></button><button data-office="grape"><b>🍇 포도</b></button></div></section><section><h3>기본 캐릭터 · 얼굴 사진 가능</h3><div class="officeChoices"><button data-office="hoodie">클레이 후드</button><button data-office="male">남성 정장</button><button data-office="female">여성 정장</button></div></section><section><h3>성경 인물 · 채널마다 인물별 1명</h3><div class="officeChoices bibleChoices"><button data-office="jesus"><b>예수님</b><small>물과 포도주</small></button><button data-office="mary"><b>마리아</b><small>푸른 베일</small></button><button data-office="moses"><b>모세</b><small>지팡이 · 돌판</small></button><button data-office="peter"><b>베드로</b><small>그물 · 물고기</small></button><button data-office="david"><b>다윗</b><small>왕관</small></button><button data-office="esther"><b>에스더</b><small>왕관 · 베일</small></button></div></section><section class="facePhotoOptions"><h3>얼굴 사진</h3><div><label for="avatarFaceFile">사진 선택</label><input id="avatarFaceFile" type="file" accept="image/jpeg,image/png,image/webp"><button type="button" id="avatarFaceClear" hidden>사진 빼기</button></div><small id="avatarFaceStatus" role="status">사진 중앙을 얼굴에 맞춰요. 저장하면 모임에 보여요.</small></section><section><h3>상의 색상</h3><div id="shirtOptions" class="swatches"></div></section><section><h3>헤어 색상</h3><div id="hairOptions" class="swatches"></div><h3>피부 색상</h3><div id="skinOptions" class="swatches"></div></section><section><h3>소품</h3><div class="accessories"><button data-accessory="none">기본</button><button data-accessory="glasses">안경</button><button data-accessory="cap">모자</button><button data-accessory="halo">빛 고리</button><button data-accessory="bow">리본</button></div></section></div></div><div class="dialogFoot"><span>저장하면 다음 방문에도 이 기기에 기억해요.</span><button class="primary" id="avatarSave">이 모습으로 저장</button></div></dialog>
+<dialog id="adminPanel" class="hallDialog adminDialog" aria-labelledby="adminTitle"><div class="dialogHead"><div><span class="miniLabel">CONTROL ROOM · 관리자 전용</span><h2 id="adminTitle">송출 화면 관리</h2></div><button data-close="adminPanel" aria-label="닫기">✕</button></div><p class="panelIntro">강연 공유 화면이나 내 PC의 PPT 창을 연결해 주세요. PPT+카메라를 선택하면 자료와 강연 영상을 함께 송출합니다. 일반 참여자는 이 화면을 조작할 수 없어요.</p><button type="button" onclick="window.openHallShare()">공유송출 · 이미지/PPT 넘기기</button><button type="button" onclick="document.getElementById('manageAudioBtn').click()">참가자 오디오 승인</button><label>강연자 음량 <input aria-label="강연자 음량" type="range" min="0" max="100" value="100" oninput="presenterLevel=Number(this.value)/100;applyAudioGains()"></label><div class="speakerLinkBox"><label for="presenterLink">강연 전용 초대 링크</label><div><input id="presenterLink" readonly placeholder="관리자가 예배당을 열면 링크가 생성돼요"><button id="makePresenterLink">강연 링크 만들기</button></div><small>이 링크로 들어온 강연 측에만 화면·마이크·카메라 연결 권한이 있어요.</small></div><div class="inviteStrip"><span id="presenterStatus">강연 역할을 초대해 주세요</span><div><button id="adminInvitePresenter">강연 링크 복사</button><button id="adminInviteViewers">참여자 링크 복사</button></div></div><div class="sourceGrid"><section><video id="preview-broadcast" autoplay muted playsinline></video><h3>강연 · 방송 화면</h3><p id="source-broadcast">아직 공유되지 않았어요</p><button id="select-broadcast" data-select="broadcast" disabled>이 화면 송출</button></section><section><video id="preview-slides" autoplay muted playsinline></video><h3>강연 · PPT 공유 화면</h3><p id="source-slides">아직 공유되지 않았어요</p><button id="select-slides" data-select="slides" disabled>이 화면 송출</button></section></div><div class="sourceGrid extraSources"><section><video id="preview-adminSlides" autoplay muted playsinline></video><h3>관리자 PC · PPT 공유 화면</h3><p id="source-adminSlides">내 PC에서 준비한 PPT를 직접 띄워 주세요.</p><button id="adminOwnShare">내 PC의 PPT 창 공유</button><button id="select-adminSlides" data-select="adminSlides" disabled>관리자 PPT 송출</button></section><section><video id="preview-camera" autoplay muted playsinline></video><h3>강연 카메라</h3><p id="source-camera">아직 연결되지 않았어요</p><button id="select-camera" data-select="camera" disabled>카메라만 송출</button></section></div><section class="comboPanel"><div><h3>PPT + 강연 카메라</h3><p>PPT는 왼쪽에 크게, 강연 담당은 오른쪽에 함께 표시돼요.</p></div><div class="comboActions"><label for="combo-source">사용할 PPT</label><select id="combo-source"><option value="slides">강연 PPT</option><option value="adminSlides">관리자 PPT</option></select><button id="select-combo" data-select="combo" class="primary" disabled>PPT + 카메라 함께 송출</button></div><small>강연 카메라와 PPT 공유가 모두 연결되어야 선택할 수 있어요.</small></section>
+<section id="readyControls"><h3>준비된 화면</h3><div id="readySources"></div></section><div class="dialogFoot"><span>PPT를 공유한 PC에서 페이지를 넘기면 실시간으로 반영돼요.</span><button class="primary" data-close="adminPanel">예배당으로 돌아가기</button></div></dialog>
+<dialog id="screenNoticePanel" class="hallDialog" aria-labelledby="screenNoticeTitle"><div class="dialogHead"><h2 id="screenNoticeTitle">스크린 안내문 설정</h2><button data-close="screenNoticePanel">닫기</button></div><div class="noticeEditor"><label for="noticeInput">강당 스크린에 표시할 내용</label><textarea id="noticeInput" rows="3" maxlength="250">함께하장에 오신 것을 환영합니다.</textarea><div><button id="noticeApply">문구 저장</button><button data-select="notice" aria-pressed="true">안내문 송출</button><button data-select="blank" aria-pressed="false">화면 숨김</button></div><small>화면을 숨기거나 안내 화면을 보여도 강연 측의 마이크 소리는 유지됩니다.</small></div></dialog>
+<dialog id="presenterPanel" class="hallDialog" aria-labelledby="presenterTitle"><div class="dialogHead"><div><span class="miniLabel">BROADCAST DESK · 강연</span><h2 id="presenterTitle">강연 송출 설정</h2></div><button data-close="presenterPanel" aria-label="닫기">✕</button></div><section class="presenterModes" aria-labelledby="presenterModesTitle"><div class="modeHeading"><h3 id="presenterModesTitle">스크린에 보여줄 화면</h3><strong id="presenterModeState" aria-live="polite">현재 송출: 안내 화면</strong></div><button id="share-camera">내 카메라 연결</button><div class="modeGrid"><div><span>01 · CAMERA</span><button id="presenterModeCamera" disabled>카메라만 송출</button><small id="presenterCameraReady">카메라 연결 필요</small></div><div><span>02 · PRESENTATION</span><button id="presenterModeSlides" disabled>PPT 화면만 송출</button><small id="presenterSlidesReady">PPT 창 연결 필요</small></div><div><span>03 · CAMERA + PPT</span><button id="presenterModeCombo" disabled>카메라 + PPT 함께 송출</button><small id="presenterComboReady">카메라와 PPT 연결 필요</small></div><div><span>참여자 카메라 + 공유 화면</span><button id="audienceCombo" disabled>함께 송출</button><small id="comboHint">참여자 카메라와 공유 화면 연결 필요</small></div></div></section><section id="presenterDeck" class="devicePanel"><h3>이미지 · PPT 설정</h3></section><section class="devicePanel" hidden><h3>강연 장치 설정</h3><div class="deviceGrid"><div><video id="local-camera" autoplay muted playsinline></video><span id="deviceState">마이크·카메라를 연결해 주세요.</span></div><div class="deviceChoices"><label for="microphoneChoice">마이크 선택</label><select id="microphoneChoice"><option value="default">기본 마이크</option></select><label for="cameraChoice">카메라 선택</label><select id="cameraChoice"><option value="default">기본 카메라</option></select><div><button id="micSetup">마이크 연결</button><button id="presenterBackstageBtn">관리자와 소통 · 원격 도움</button><button id="presenterEffects">음향 · 카메라 배경</button><button id="applyDevices">선택한 장치 적용</button></div><small>권한을 허용하면 연결된 장치 이름이 표시됩니다.</small></div></div></section>
+<div class="sourceGrid"><section><video id="local-broadcast" autoplay muted playsinline></video><h3>별도 방송 화면 · 선택 사항</h3><p>예배 영상이나 방송 프로그램 창을 추가로 송출할 때 연결하세요.</p><button class="primary" id="share-broadcast">방송 화면 연결</button><button id="presenterSelectBroadcast" disabled>이 방송 화면 송출</button></section><section><video id="local-slides" autoplay muted playsinline></video><h3>내 PC 공유 화면</h3><p>브라우저에서 탭, 창 또는 전체 화면을 선택하세요.</p><button class="primary" id="share-slides">내 PC 화면 공유</button><button id="presenterSelectSlides" disabled>이 PPT 화면 송출</button></section></div><div class="computerShare"><button id="presenterComputerAudio">내 PC 소리 공유</button><span id="computerAudioStatus">공유할 탭·화면에서 소리 공유를 선택해 주세요.</span></div><div class="dialogFoot"><button id="presenterMic">마이크 음소거</button><span><span id="presenterOutputState">현재 송출: 안내 화면</span></span><button data-close="presenterPanel">예배당으로 돌아가기</button></div></dialog>
+<dialog id="audioManagePanel" class="hallDialog" aria-labelledby="audioManageTitle"><div class="dialogHead"><div><span class="miniLabel">AUDIO CONTROL · 관리자</span><h2 id="audioManageTitle">마이크 · PC 소리 관리</h2></div><button data-close="audioManagePanel" aria-label="닫기">✕</button></div><p class="panelIntro">마이크 음소거는 즉시 적용돼요. 발언을 허용해도 상대 마이크는 자동으로 켜지지 않고 본인이 다시 켜야 합니다.</p><div class="audioBulk"><button id="openMusic">CD 플레이어 열기</button><button id="muteAllViewers">참여자 전체 마이크 음소거</button><button id="allowAllViewers">참여자 전체 발언 허용</button></div><section class="handRequests"><h3>✋ 참여자 발언 승인</h3><p id="handRequestEmpty">손을 든 참여자가 여기에 표시돼요.</p><div id="handRequestList" aria-live="polite"></div></section><div id="adminMicList" class="adminMicList"></div><p id="audioEmpty" class="panelIntro">강연나 참여자가 입장하면 마이크 제어 목록이 표시돼요.</p><section class="pcManager"><h3>PC 소리 송출</h3><div><span>관리자 PC</span><button id="adminComputerAudio">내 PC 소리 송출 / 중지</button></div><div><span>강연 PC <small id="presenterPcStatus">공유 대기 중</small></span><button id="presenterPcPermission">강연 PC 소리 차단</button></div><p>예배당 탭 대신 음악·영상이 재생되는 탭 또는 화면을 선택하고 ‘소리 공유’를 켜 주세요. 해당 공유 대상에서 오디오를 제공하지 않으면 송출되지 않아요.</p></section><div class="dialogFoot"><span>마이크 제어와 PC 소리 제어는 따로 적용됩니다.</span><button data-close="audioManagePanel">닫기</button></div></dialog>
 
-/* ---------- seats ---------- */
-const ROWS=4,COLS=6,seats=[];
-for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)
-  seats.push({x:(c-(COLS-1)/2)*1.3+(c>=3?.55:-.55),z:-.7+r*1.35,row:r,col:c,taken:false});
-const takenNames={'0-1':'피클','0-4':'클로드','1-2':'뮤즈'};
-seats.forEach(s=>{const n=takenNames[`${s.row}-${s.col}`];if(n){s.taken=true;s.name=n;}});
-let chairMeshes=[];
+<dialog id="largePanel" class="hallDialog largeProgram" aria-label="송출 화면 크게 보기"><div class="dialogHead"><h2>송출 화면 <small id="largeState">안내 화면</small></h2><button id="largeFull">⛶ 전체 화면</button><button data-close="largePanel" aria-label="닫기">✕</button></div><video id="largeVideo" autoplay muted playsinline></video><p>방송 소리는 예배당에서 들리던 상태로 유지돼요.</p></dialog>
+<div id="audioElements" hidden></div><audio id="monitorAudio" autoplay></audio><div id="endedOverlay" class="hidden"></div>
 
-async function buildChairs(){
-  const glb=await loadGLB('assets/chair.glb');
-  if(glb){
-    seats.forEach(s=>{
-      const chair=normalizeHeight(glb.clone(true),.95);
-      chair.position.x=s.x;chair.position.z=s.z;chair.rotation.y=Math.PI;
-      chair.userData.seat=s;s.object=chair;scene.add(chair);chairMeshes.push(chair);
-    });
-  }else{
-    const mat=new THREE.MeshStandardMaterial({color:0x7a5fd0,roughness:.55});
-    const seatIM=new THREE.InstancedMesh(new THREE.BoxGeometry(.55,.09,.5),mat,seats.length);
-    const backIM=new THREE.InstancedMesh(new THREE.BoxGeometry(.55,.6,.08),mat,seats.length);
-    const m=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3(1,1,1);
-    seats.forEach((s,i)=>{
-      m.compose(new THREE.Vector3(s.x,.47,s.z),q,sc);seatIM.setMatrixAt(i,m);
-      m.compose(new THREE.Vector3(s.x,.82,s.z+.26),q,sc);backIM.setMatrixAt(i,m);
-    });
-    [seatIM,backIM].forEach(im=>{im.castShadow=true;im.receiveShadow=true;im.userData.isSeatIM=true;scene.add(im);chairMeshes.push(im);});
-  }
-}
-async function buildStageProps(){
-  const pg=await loadGLB('assets/podium.glb');
-  const podium=pg?normalizeHeight(pg,1.25):fallbackPodium();
-  podium.position.x=-2.6;podium.position.z=-5.2;podium.position.y+=STAGE.h;scene.add(podium);
-  const sg=await loadGLB('assets/spotlight.glb');
-  [-4.4,4.4].forEach(x=>{
-    const spot=sg?normalizeHeight(sg.clone(true),3):fallbackSpotlight();
-    spot.position.x=x;spot.position.z=-3.4;spot.lookAt(0,1,-5.5);scene.add(spot);
-    const beam=new THREE.SpotLight(0xffe2b0,55,22,.42,.55,1.6);
-    beam.position.set(x,2.9,-3.4);beam.target.position.set(x*.25,.6,-5.6);scene.add(beam,beam.target);
-  });
-}
+<dialog id="mediaSettingsPanel" class="hallDialog" aria-labelledby="mediaSettingsTitle"><div class="dialogHead"><div><span class="miniLabel">MY SOUND & CAMERA</span><h2 id="mediaSettingsTitle">내 음향 · 카메라 배경</h2></div><button id="closeMediaSettings" aria-label="음향 설정 닫기">✕</button></div><p class="panelIntro">마이크 송출 음량은 상대방에게 전달되는 내 목소리입니다. 듣기 음량은 나에게만 적용돼요. 100%가 기본이에요.</p><section class="soundSettings"><h3>내 마이크</h3><div id="inputLevel"></div><h3>내가 듣는 소리</h3><div id="masterLevel"></div><div id="programLevel"></div><div id="personalSoundList"></div></section><section class="backgroundSettings"><h3>카메라 배경</h3><p>초록 배경 없이 사람을 인식해 배경을 바꿔요. 선택한 배경은 상대방에게도 보입니다.</p><div class="backgroundGrid"><div><video id="backgroundPreview" autoplay muted playsinline hidden></video><div id="backgroundPlaceholder" style="aspect-ratio:16/9;display:grid;place-items:center;background:#102219;border-radius:12px;color:#aabbac">카메라 연결 후 미리보기</div></div><div><label for="backgroundMode">배경 효과</label><select id="backgroundMode"><option value="off">원래 배경</option><option value="blur">배경 흐리게</option><option value="chroma">크로마키 · 초록 배경 제거</option><option value="studio">차분한 스튜디오</option><option value="image">내 이미지 배경</option></select><label for="backgroundUpload">배경 이미지 선택</label><input id="backgroundUpload" type="file" accept="image/*"><small>이미지는 내 기기에서 처리돼요. 밝은 조명에서 더 자연스럽게 보여요.</small><p id="backgroundState" role="status">카메라를 연결한 뒤 배경을 선택해 주세요.</p></div></div></section></dialog><dialog id="recordingPanel" class="hallDialog" aria-labelledby="recordingTitle"><div class="dialogHead"><div><span class="miniLabel">FRONT VIEW RECORDING · 관리자</span><h2 id="recordingTitle">중앙 정면 녹화</h2></div><button data-close="recordingPanel" aria-label="녹화 창 닫기">✕</button></div><p class="panelIntro">예배당 중앙에서 전광판을 바라보는 고정 시점 · 1280 × 720<br>관리자가 이동해도 녹화 시점은 고정돼요. 채팅과 조작 버튼은 녹화에 포함되지 않습니다.</p><video id="recordingPreview" autoplay muted playsinline aria-label="중앙 정면 녹화 미리보기"></video><div class="recordingToolbar"><button id="recordStart" class="primary">⏺ 녹화 시작</button><button id="recordStop" disabled>⏹ 녹화 종료</button><span id="recordingLive" class="hidden">🔴 녹화 중 <b id="recordingTime">00:00:00</b></span></div><p id="recordingStatus" role="status">녹화 화면을 준비하고 있어요.</p><p class="panelIntro">방송 화면·PPT·카메라, 관리자와 강연 측의 마이크, 발언이 승인된 참여자 음성, 송출 중인 PC 소리가 함께 저장돼요. 내 듣기 음량과 소리 켜기 설정은 녹화 음량에 영향을 주지 않습니다. 녹화 파일은 이 기기에서 만들며 아래 버튼으로 직접 저장해 주세요.</p><section><h3>완료된 녹화</h3><p id="recordingFilesEmpty">아직 녹화한 파일이 없어요.</p><div id="recordingFiles"></div></section></dialog><dialog id="backstagePanel" class="hallDialog" aria-labelledby="backstageTitle"><div class="dialogHead"><div><span class="miniLabel">BACKSTAGE · 관리자와 강연 전용</span><h2 id="backstageTitle">소통 · 원격 설정 도움</h2></div><button data-close="backstagePanel" aria-label="소통 창 닫기">✕</button></div><p class="panelIntro">이 대화는 관리자와 강연 측에만 보입니다. 일반 채팅과 녹화 화면에는 포함되지 않아요.</p><div class="backstageGrid"><section class="backstageChat"><h3>비공개 소통</h3><div id="backstageLog" role="log" aria-live="polite"></div><form id="backstageForm"><label for="backstageInput">전용 메시지</label><textarea id="backstageInput" maxlength="1000" placeholder="설정 도움이 필요하거나 전달할 내용을 적어 주세요."></textarea><button id="backstageSend" class="primary" type="submit">메시지 보내기</button></form></section><section class="backstageHelp"><div id="backstagePresenter" class="hidden"><h3>관리자 원격 도움</h3><p id="helpPresenterStatus"></p><button id="helpConsentToggle">관리자 원격 도움 허용</button><p>허용 시간은 15분이에요. 이 예배당의 마이크·카메라·음량·배경·송출 설정만 조작할 수 있고, 내 PC의 다른 프로그램이나 파일에는 접근하지 않습니다.</p><div id="helpPendingBox" class="hidden"><b id="helpPendingText"></b><div><button id="helpPendingApply" class="primary">공유할 창·탭 선택하기</button><button id="helpPendingCancel">취소</button></div></div></div><div id="backstageAdmin" class="hidden"><h3>강연 설정 도와주기</h3><p id="helpAdminStatus"></p><button id="helpRequest">강연 측에 원격 도움 요청</button><p id="helpDeviceStatus"></p><div class="helpButtons"><button data-help-action="mic-on">마이크 켜기</button><button data-help-action="mic-off">마이크 끄기</button><button data-help-action="camera-on">카메라 연결</button><button data-help-action="camera-off">카메라 끄기</button></div><label for="helpMicDevice">강연 마이크 선택</label><select id="helpMicDevice"></select><label for="helpCameraDevice">강연 카메라 선택</label><select id="helpCameraDevice"></select><button id="helpApplyDevices">선택한 장치 적용</button><label for="helpInputLevel">강연 마이크 입력 음량 (0~200%)</label><input id="helpInputLevel" type="number" min="0" max="200" step="5" value="100"><button id="helpApplyVolume">입력 음량 적용</button><div class="helpButtons"><button data-help-action="background-off">원래 배경</button><button data-help-action="background-blur">배경 흐림</button><button data-help-action="background-studio">기본 배경</button><button data-help-action="mode-camera">카메라 송출</button><button data-help-action="mode-slides">PPT 송출</button><button data-help-action="mode-combo">카메라 + PPT 송출</button></div><h4>공유 대상 선택 요청</h4><div class="helpButtons"><button data-help-action="share-slides">PPT 창 공유 요청</button><button data-help-action="share-broadcast">방송 화면 공유 요청</button><button data-help-action="share-pc">PC 소리 공유 요청</button><button data-help-action="stop-slides">PPT 공유 중지</button><button data-help-action="stop-broadcast">방송 화면 공유 중지</button><button data-help-action="stop-pc">PC 소리 공유 중지</button></div><p>화면 공유 대상과 브라우저 권한 허용은 강연 담당이 직접 선택해야 해요. 요청하면 강연 화면에 선택 버튼을 표시합니다.</p><p id="helpCommandResult" role="status"></p></div></section></div></dialog><dialog id="helpConsentPanel" class="hallDialog" aria-labelledby="helpConsentTitle"><div class="dialogHead"><h2 id="helpConsentTitle">관리자 원격 설정 도움 허용</h2><button data-close="helpConsentPanel" aria-label="원격 도움 안내 닫기">✕</button></div><p>15분 동안 관리자가 이 예배당의 <b>마이크 켜기·끄기, 카메라 연결·해제, 장치 선택, 입력 음량, 배경, 송출 화면</b>을 대신 설정할 수 있어요.</p><p>PC의 다른 프로그램과 파일에는 접근할 수 없습니다. 브라우저 권한과 공유할 창·탭은 직접 선택해야 해요. 화면 상단의 중지 버튼으로 언제든 허용을 취소할 수 있습니다.</p><div class="dialogFoot"><button id="helpDecline">허용하지 않기</button><button id="helpGrant" class="primary">15분 동안 원격 도움 허용</button></div></dialog><div id="toast"></div>
 
-/* ---------- avatars ---------- */
-function makeAvatar({body=0xff7a59,skin=0xffd9b3,hair=0x3a2a20,pants=0x33415e}={}){
-  const g=new THREE.Group();
-  const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.65});
-  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.24,.34,6,14),mat(body)); torso.position.y=.92;
-  const head=new THREE.Mesh(new THREE.SphereGeometry(.24,20,16),mat(skin)); head.position.y=1.48;
-  const cap=new THREE.Mesh(new THREE.SphereGeometry(.255,20,12,0,Math.PI*2,0,Math.PI*.45),mat(hair)); cap.position.y=1.52;
-  const eyeGeo=new THREE.SphereGeometry(.032,8,8),eyeMat=mat(0x1a1426);
-  const eL=new THREE.Mesh(eyeGeo,eyeMat);eL.position.set(-.085,1.5,.215);
-  const eR=eL.clone();eR.position.x=.085;
-  const cheekMat=mat(0xffa08a);
-  const cL=new THREE.Mesh(new THREE.SphereGeometry(.05,8,8),cheekMat);cL.position.set(-.15,1.41,.19);cL.scale.z=.4;
-  const cR=cL.clone();cR.position.x=.15;
-  function limb(r,len,color){const pivot=new THREE.Group();const mesh=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,4,10),mat(color));mesh.position.y=-(len/2+r*.6);pivot.add(mesh);return pivot;}
-  const armL=limb(.075,.3,body);armL.position.set(-.32,1.14,0);
-  const armR=limb(.075,.3,body);armR.position.set(.32,1.14,0);
-  const legL=limb(.095,.34,pants);legL.position.set(-.13,.62,0);
-  const legR=limb(.095,.34,pants);legR.position.set(.13,.62,0);
-  g.add(torso,head,cap,eL,eR,cL,cR,armL,armR,legL,legR);
-  g.traverse(o=>{if(o.isMesh)o.castShadow=true;});
-  g.userData={armL,armR,legL,legR,torso,head};
-  return g;
-}
-const player=makeAvatar();
-player.position.set(0,0,5.2); player.rotation.y=Math.PI; // face stage (-z) via model front +z rotated
-scene.add(player);
-const myLabel=makeLabel('태욱님'); myLabel.position.y=2.0; player.add(myLabel);
-
-// NPCs seated
-const npcColors={피클:0x58c98a,클로드:0xf2a65a,뮤즈:0x8a7ae0};
-seats.filter(s=>s.taken).forEach(s=>{
-  const npc=makeAvatar({body:npcColors[s.name]||0x888888});
-  npc.position.set(s.x,.18,s.z+.05); npc.rotation.y=Math.PI;
-  npc.userData.legL.rotation.x=-1.35; npc.userData.legR.rotation.x=-1.35;
-  npc.userData.armL.rotation.x=-.5; npc.userData.armR.rotation.x=-.5;
-  scene.add(npc); s.npc=npc;
-  const label=makeLabel(s.name,.85); label.position.set(s.x,1.95,s.z); scene.add(label); s.label=label;
-  const ring=new THREE.Mesh(new THREE.RingGeometry(.42,.52,32),new THREE.MeshBasicMaterial({color:0xff7a59,transparent:true,opacity:0}));
-  ring.rotation.x=-Math.PI/2; ring.position.set(s.x,.02,s.z); scene.add(ring); s.ring=ring;
-});
-
-/* ---------- player physics / collision ---------- */
-const P={vel:new THREE.Vector3(),vy:0,grounded:true,seated:null,walkTo:null,faceYaw:Math.PI,baseY:0,bob:0};
-const colliders=[]; // {x,z,r}
-seats.forEach(s=>colliders.push({x:s.x,z:s.z,r:.42,seat:s}));
-colliders.push({x:-2.6,z:-5.2,r:.55},{x:-4.4,z:-3.4,r:.4},{x:4.4,z:-3.4,r:.4});
-
-function groundHeight(x,z){
-  if(Math.abs(x)<STAGE.x&&z>STAGE.zMin&&z<STAGE.zMax)return STAGE.h;
-  if(Math.abs(x)<1&&z>=-3.25&&z<-2.55)return .25; // steps
-  return 0;
-}
-function collide(pos){
-  pos.x=THREE.MathUtils.clamp(pos.x,-BOUND.x,BOUND.x);
-  pos.z=THREE.MathUtils.clamp(pos.z,BOUND.zMin,BOUND.zMax);
-  // stage side: block entering from floor level (jump or steps to get up)
-  const gh=groundHeight(pos.x,pos.z);
-  if(gh===STAGE.h&&pos.y<STAGE.h-.18){
-    // push back out through nearest edge (front edge mostly)
-    pos.z=STAGE.zMax+.01;
-  }
-  for(const c of colliders){
-    if(P.seated&&c.seat===P.seated)continue;
-    if(P.walkTo&&c.seat===P.walkTo.seat)continue;
-    const dx=pos.x-c.x,dz=pos.z-c.z,d2=dx*dx+dz*dz,rr=c.r+.3;
-    if(d2<rr*rr&&d2>1e-6){const d=Math.sqrt(d2);pos.x=c.x+dx/d*rr;pos.z=c.z+dz/d*rr;}
-  }
-}
-
-/* ---------- input ---------- */
-const keys={};
-addEventListener('keydown',e=>{
-  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
-  keys[e.code]=true;
-  if(e.code==='Space')jump();
-  if(e.code==='KeyV'&&!e.repeat)setView(viewMode==='first'?'third':'first');
-});
-addEventListener('keyup',e=>keys[e.code]=false);
-
-const joy={x:0,y:0,id:null};
-const joyEl=document.getElementById('joy'),knob=document.getElementById('joyKnob');
-function joyMove(e){
-  const r=joyEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
-  let dx=(e.clientX-cx)/(r.width/2),dy=(e.clientY-cy)/(r.height/2);
-  const len=Math.hypot(dx,dy); if(len>1){dx/=len;dy/=len;}
-  joy.x=dx;joy.y=dy;
-  knob.style.transform=`translate(calc(-50% + ${dx*36}px),calc(-50% + ${dy*36}px))`;
-}
-joyEl.addEventListener('pointerdown',e=>{joy.id=e.pointerId;joyEl.setPointerCapture(e.pointerId);joyMove(e);});
-joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joy.id)joyMove(e);});
-const joyEnd=e=>{if(e.pointerId!==joy.id)return;joy.id=null;joy.x=joy.y=0;knob.style.transform='translate(-50%,-50%)';};
-joyEl.addEventListener('pointerup',joyEnd); joyEl.addEventListener('pointercancel',joyEnd);
-
-function jump(){
-  if(P.seated){stand();return;}
-  if(P.grounded){P.vy=6.8;P.grounded=false;}
-}
-document.getElementById('jump').addEventListener('pointerdown',e=>{e.preventDefault();jump();});
-
-/* camera orbit + view mode */
-let camYaw=0,camPitch=.42,camDist=6.2; // yaw 0 = camera behind player looking toward -z
-let viewMode='third'; // 'third' | 'first'
-const focusSmooth=new THREE.Vector3(player.position.x,1.35,player.position.z);
-const viewBtn=document.getElementById('viewToggle');
-function setView(mode){
-  viewMode=mode;
-  player.visible=mode!=='first'; // hides avatar + name label (child) in first person
-  viewBtn.textContent=mode==='first'?'내 모습 보기':'눈높이로 보기';
-  toast(mode==='first'?'눈높이(1인칭)로 봐요':'내 모습(3인칭)으로 봐요');
-}
-viewBtn.addEventListener('click',()=>setView(viewMode==='first'?'third':'first'));
-
-/* drag rotate + pinch zoom */
-let drag=null;
-const activePointers=new Map();
-let pinchDist=0;
-renderer.domElement.addEventListener('pointerdown',e=>{
-  activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(activePointers.size===2){
-    const [a,b]=[...activePointers.values()];
-    pinchDist=Math.hypot(a.x-b.x,a.y-b.y);
-    drag=null; // two fingers = pinch, not rotate/tap
-  }else{
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0,t:performance.now()};
-  }
-});
-renderer.domElement.addEventListener('pointermove',e=>{
-  if(activePointers.has(e.pointerId))activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(activePointers.size===2){
-    const [a,b]=[...activePointers.values()];
-    const d=Math.hypot(a.x-b.x,a.y-b.y);
-    if(pinchDist>0&&d>0)camDist=THREE.MathUtils.clamp(camDist*pinchDist/d,2.4,10);
-    pinchDist=d;
-    return;
-  }
-  if(!drag||e.pointerId!==drag.id)return;
-  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-  drag.moved+=Math.abs(dx)+Math.abs(dy); drag.x=e.clientX; drag.y=e.clientY;
-  camYaw-=dx*.005; camPitch=THREE.MathUtils.clamp(camPitch+dy*.004,-.35,1.25);
-});
-function endPointer(e,isUp){
-  activePointers.delete(e.pointerId);
-  if(activePointers.size<2)pinchDist=0;
-  if(!drag||e.pointerId!==drag.id)return;
-  const wasTap=isUp&&drag.moved<14&&performance.now()-drag.t<450; drag=null;
-  if(wasTap)tapSeat(e);
-}
-renderer.domElement.addEventListener('pointerup',e=>endPointer(e,true));
-renderer.domElement.addEventListener('pointercancel',e=>endPointer(e,false));
-renderer.domElement.addEventListener('wheel',e=>{camDist=THREE.MathUtils.clamp(camDist+e.deltaY*.01,2.4,10);},{passive:true});
-
-/* sitting */
-const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
-function tapSeat(e){
-  pointer.x=(e.clientX/innerWidth)*2-1; pointer.y=-(e.clientY/innerHeight)*2+1;
-  raycaster.setFromCamera(pointer,camera);
-  const hits=raycaster.intersectObjects(chairMeshes,true);
-  if(!hits.length)return;
-  const hit=hits[0]; let seat=null;
-  if(hit.object.userData.isSeatIM&&hit.instanceId!==undefined)seat=seats[hit.instanceId];
-  else{let o=hit.object;while(o&&!o.userData.seat)o=o.parent;seat=o?.userData.seat;}
-  if(!seat)return;
-  if(seat.taken&&seat!==P.seated){toast(`${seat.name} 님이 앉아 있어요`);return;}
-  if(seat===P.seated)return;
-  if(P.seated)stand(true);
-  P.walkTo={seat,x:seat.x,z:seat.z+.95}; // walk to front of chair, then sit
-  toast('좌석으로 이동해요');
-}
-let preSitCam=null; // camera state to restore on stand
-function sit(seat){
-  P.seated=seat; seat.taken=true; seat.name='태욱님'; P.walkTo=null; P.vy=0;
-  player.position.set(seat.x,.18,seat.z+.05); P.baseY=.18; P.bob=0;
-  P.faceYaw=Math.PI; player.rotation.y=Math.PI;
-  const u=player.userData;
-  u.legL.rotation.x=u.legR.rotation.x=-1.35; u.armL.rotation.x=u.armR.rotation.x=-.5;
-  document.body.classList.add('seated');
-  if(!preSitCam)preSitCam={yaw:camYaw,pitch:camPitch,dist:camDist};
-  camYaw=0; camPitch=.3; camDist=4.2;
-  focusSmooth.set(player.position.x,player.position.y+1.35,player.position.z);
-  toast('착석했어요. 일어나기/점프로 일어나요');
-}
-function stand(silent){
-  if(!P.seated)return;
-  const s=P.seated; s.taken=false; P.seated=null;
-  player.position.set(s.x,0,s.z+1.0); P.baseY=0; P.bob=0; P.vy=0; P.grounded=true;
-  const u=player.userData;
-  u.legL.rotation.x=u.legR.rotation.x=0; u.armL.rotation.x=u.armR.rotation.x=0;
-  document.body.classList.remove('seated');
-  if(preSitCam){camYaw=preSitCam.yaw;camPitch=preSitCam.pitch;camDist=preSitCam.dist;preSitCam=null;}
-  focusSmooth.set(player.position.x,player.position.y+1.35,player.position.z);
-  if(!silent)toast('일어났어요');
-}
-document.getElementById('stand').addEventListener('click',()=>stand());
-let speaking=null;
-document.getElementById('speak').addEventListener('click',()=>{
-  const c=seats.filter(s=>s.taken&&s!==P.seated);
-  speaking=c[Math.floor(Math.random()*c.length)]||null;
-  if(speaking)toast(`${speaking.name} 님 발언 중`);
-});
-
-/* ---------- media: screen share / camera / mic (local preview only, no peers yet) ---------- */
-const shareBtn=document.getElementById('shareBtn'),camBtn=document.getElementById('camBtn'),micBtn=document.getElementById('micBtn');
-const mediaVideo=document.createElement('video');
-mediaVideo.muted=true; mediaVideo.playsInline=true; mediaVideo.autoplay=true;
-let shareStream=null,camStream=null,micStream=null,micOn=false;
-let screenVideoOn=false,videoTexture=null;
-const screenIdleMaterial=screenFace.material;
-
-function showOnScreen(stream){
-  mediaVideo.srcObject=stream;
-  mediaVideo.play().catch(()=>{});
-  if(!videoTexture){
-    videoTexture=new THREE.VideoTexture(mediaVideo);
-    videoTexture.colorSpace=THREE.SRGBColorSpace;
-  }
-  screenFace.material=new THREE.MeshBasicMaterial({map:videoTexture,toneMapped:false});
-  screenLabel.visible=false;
-  screenVideoOn=true;
-  const fit=()=>{ // cover-crop to the 7x3.6 screen aspect
-    const vw=mediaVideo.videoWidth,vh=mediaVideo.videoHeight;
-    if(!vw||!vh)return;
-    const screenAspect=7/3.6,videoAspect=vw/vh;
-    if(videoAspect>screenAspect){const r=screenAspect/videoAspect;videoTexture.repeat.set(r,1);videoTexture.offset.set((1-r)/2,0);}
-    else{const r=videoAspect/screenAspect;videoTexture.repeat.set(1,r);videoTexture.offset.set(0,(1-r)/2);}
-  };
-  mediaVideo.onloadedmetadata=fit; fit();
-}
-function refreshScreen(){
-  const stream=shareStream||camStream; // screen share wins, camera is fallback
-  if(stream)showOnScreen(stream);
-  else{
-    mediaVideo.srcObject=null;
-    screenFace.material=screenIdleMaterial;
-    screenLabel.visible=true;
-    screenVideoOn=false;
-  }
-}
-function setBtn(btn,on,label){btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',String(on));if(label)btn.textContent=label;}
-function mediaError(e,kind){
-  if(e&&e.name==='NotAllowedError')toast('권한이 거부됐어요. 브라우저 설정에서 허용해주세요');
-  else if(e&&e.name==='NotFoundError')toast(kind==='mic'?'마이크를 찾지 못했어요':'카메라를 찾지 못했어요');
-  else toast('켜지 못했어요. 다시 시도해주세요');
-}
-function stopStream(stream){if(stream)stream.getTracks().forEach(tr=>{tr.onended=null;tr.stop();});}
-
-shareBtn.addEventListener('click',async()=>{
-  if(shareStream){stopStream(shareStream);shareStream=null;setBtn(shareBtn,false,'내 화면 공유');refreshScreen();toast('화면 공유를 껐어요');return;}
-  if(!navigator.mediaDevices?.getDisplayMedia){toast('이 기기/브라우저에서는 화면 공유를 지원하지 않아요');return;}
-  try{
-    shareStream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
-    shareStream.getVideoTracks()[0].onended=()=>{shareStream=null;setBtn(shareBtn,false,'내 화면 공유');refreshScreen();};
-    setBtn(shareBtn,true,'화면 공유 끄기');refreshScreen();
-    toast('내 화면이 대형 스크린에 표시돼요');
-  }catch(e){mediaError(e,'share');}
-});
-camBtn.addEventListener('click',async()=>{
-  if(camStream){stopStream(camStream);camStream=null;setBtn(camBtn,false,'내 카메라');refreshScreen();toast('카메라를 껐어요');return;}
-  if(!navigator.mediaDevices?.getUserMedia){toast('이 브라우저에서는 카메라를 지원하지 않아요');return;}
-  try{
-    camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
-    camStream.getVideoTracks()[0].onended=()=>{camStream=null;setBtn(camBtn,false,'내 카메라');refreshScreen();};
-    setBtn(camBtn,true,'카메라 끄기');refreshScreen();
-    toast(shareStream?'카메라 켜짐 (스크린은 화면 공유 중)':'내 카메라가 대형 스크린에 표시돼요');
-  }catch(e){mediaError(e,'cam');}
-});
-micBtn.addEventListener('click',async()=>{
-  if(micStream){
-    micOn=!micOn;
-    micStream.getAudioTracks().forEach(tr=>tr.enabled=micOn);
-    setBtn(micBtn,micOn,micOn?'마이크 끄기':'마이크 켜기');
-    toast(micOn?'마이크 켜짐 (아직 전송은 안 돼요)':'마이크 꺼짐');
-    return;
-  }
-  if(!navigator.mediaDevices?.getUserMedia){toast('이 브라우저에서는 마이크를 지원하지 않아요');return;}
-  try{
-    micStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
-    micOn=true;
-    setBtn(micBtn,true,'마이크 끄기');
-    toast('마이크 켜짐 (아직 전송은 안 돼요)');
-  }catch(e){mediaError(e,'mic');}
-});
-
-/* ---------- quality auto-adjust ---------- */
-let frames=0,lastCheck=performance.now(),qualityLevel=2;
-function adjustQuality(now){
-  frames++; if(now-lastCheck<2000)return;
-  const fps=frames*1000/(now-lastCheck); frames=0; lastCheck=now;
-  if(fps<28&&qualityLevel>0){qualityLevel--;
-    renderer.setPixelRatio(qualityLevel===1?Math.min(devicePixelRatio,1.5):1);
-    if(qualityLevel===0){renderer.shadowMap.enabled=false;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true;});}
-    qualityEl.textContent=qualityLevel===1?'품질 중간':'품질 낮음';
-  }else if(fps>55&&qualityLevel<2){qualityLevel++;
-    renderer.setPixelRatio(Math.min(devicePixelRatio,qualityLevel===2?2:1.5));
-    qualityEl.textContent=qualityLevel===2?'품질 높음':'품질 중간';
-  }
-}
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
-
-/* ---------- main loop ---------- */
-const clock=new THREE.Clock();
-let walkPhase=0;
-function animate(now){
-  requestAnimationFrame(animate);
-  const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
-
-  // input vector (camera-relative)
-  let ix=joy.x,iz=joy.y;
-  if(keys.KeyW||keys.ArrowUp)iz-=1;
-  if(keys.KeyS||keys.ArrowDown)iz+=1;
-  if(keys.KeyA||keys.ArrowLeft)ix-=1;
-  if(keys.KeyD||keys.ArrowRight)ix+=1;
-  const inputLen=Math.min(1,Math.hypot(ix,iz));
-  if(inputLen>.12)P.walkTo=null; // manual input cancels auto-walk
-
-  const SPEED=3.4;
-  let moveX=0,moveZ=0;
-  if(!P.seated){
-    if(P.walkTo){
-      const dx=P.walkTo.x-player.position.x,dz=P.walkTo.z-player.position.z,d=Math.hypot(dx,dz);
-      if(d<.18)sit(P.walkTo.seat);
-      else{moveX=dx/d;moveZ=dz/d;}
-    }else if(inputLen>.12){
-      const sin=Math.sin(camYaw),cos=Math.cos(camYaw);
-      // camera looks along (-sin,-cos) on the ground; right is (cos,-sin)
-      moveX=(ix*cos+iz*sin); moveZ=(-ix*sin+iz*cos);
-      const l=Math.hypot(moveX,moveZ); moveX/=l;moveZ/=l;
-      moveX*=inputLen;moveZ*=inputLen;
-    }
-    const targetVx=moveX*SPEED,targetVz=moveZ*SPEED;
-    const accel=P.grounded?10:3.5;
-    P.vel.x+=(targetVx-P.vel.x)*Math.min(1,accel*dt);
-    P.vel.z+=(targetVz-P.vel.z)*Math.min(1,accel*dt);
-    player.position.x+=P.vel.x*dt;
-    player.position.z+=P.vel.z*dt;
-    // gravity / jump / landing (P.baseY = physics height, walk bob excluded)
-    const gh=groundHeight(player.position.x,player.position.z);
-    if(!P.grounded||P.baseY>gh+.001){
-      P.vy-=19*dt; P.baseY+=P.vy*dt;
-      if(P.baseY<=gh){P.baseY=gh;P.vy=0;P.grounded=true;}
-    }else{P.baseY=gh;P.grounded=true;}
-    player.position.y=P.baseY; // collide() reads pos.y for stage-edge check
-    collide(player.position);
-    // facing
-    const speed=Math.hypot(P.vel.x,P.vel.z);
-    if(speed>.25){
-      const targetYaw=Math.atan2(P.vel.x,P.vel.z);
-      let diff=targetYaw-P.faceYaw;
-      while(diff>Math.PI)diff-=Math.PI*2; while(diff<-Math.PI)diff+=Math.PI*2;
-      P.faceYaw+=diff*Math.min(1,12*dt);
-      player.rotation.y=P.faceYaw;
-    }
-    // walk animation
-    const u=player.userData;
-    if(!P.grounded){
-      u.armL.rotation.x+=(-2.6-u.armL.rotation.x)*8*dt;
-      u.armR.rotation.x+=(-2.6-u.armR.rotation.x)*8*dt;
-      u.legL.rotation.x+=(.5-u.legL.rotation.x)*8*dt;
-      u.legR.rotation.x+=(-.35-u.legR.rotation.x)*8*dt;
-    }else if(speed>.25){
-      walkPhase+=dt*speed*3.4;
-      const swing=Math.sin(walkPhase)*.75;
-      u.legL.rotation.x=swing;u.legR.rotation.x=-swing;
-      u.armL.rotation.x=-swing*.8;u.armR.rotation.x=swing*.8;
-      P.bob=Math.abs(Math.sin(walkPhase))*.05; // visual only, never fed to camera focus
-    }else{
-      walkPhase=0; P.bob=0;
-      [u.legL,u.legR,u.armL,u.armR].forEach(l=>l.rotation.x+=(0-l.rotation.x)*10*dt);
-      u.torso.position.y=.92+Math.sin(t*2)*.012; // idle breathing
-    }
-    player.position.y=P.baseY+P.bob;
-  }
-
-  // follow camera: stiff focus tracking (no elastic distance wobble),
-  // focus height uses physics baseY so walk bob never shakes the view
-  const focusTarget=new THREE.Vector3(player.position.x,P.baseY+1.35,player.position.z);
-  focusSmooth.lerp(focusTarget,1-Math.exp(-22*dt));
-  if(focusSmooth.distanceTo(focusTarget)<.001)focusSmooth.copy(focusTarget);
-  if(viewMode==='first'){
-    const eye=new THREE.Vector3(player.position.x,P.baseY+(P.seated?1.42:1.52),player.position.z);
-    camera.position.copy(eye);
-    const look=new THREE.Vector3(
-      eye.x-Math.sin(camYaw)*Math.cos(camPitch),
-      eye.y-Math.sin(camPitch),
-      eye.z-Math.cos(camYaw)*Math.cos(camPitch)
-    );
-    camera.lookAt(look);
-  }else{
-    const desired=new THREE.Vector3(
-      focusSmooth.x+Math.sin(camYaw)*Math.cos(camPitch)*camDist,
-      focusSmooth.y+Math.sin(camPitch)*camDist,
-      focusSmooth.z+Math.cos(camYaw)*Math.cos(camPitch)*camDist
-    );
-    // minimal wall collision: keep camera inside the room instead of clipping through walls
-    desired.x=THREE.MathUtils.clamp(desired.x,-8.3,8.3);
-    desired.z=THREE.MathUtils.clamp(desired.z,-7.7,8.1);
-    desired.y=THREE.MathUtils.clamp(desired.y,.45,5.7);
-    camera.position.copy(desired); // exact offset from focus = constant distance
-    camera.lookAt(focusSmooth);
-  }
-
-  if(!screenVideoOn)screenFace.material.emissiveIntensity=.5+Math.sin(t*1.4)*.12;
-  seats.forEach(s=>{
-    if(s.ring)s.ring.material.opacity=(speaking===s)?.55+Math.sin(t*6)*.35:Math.max(0,s.ring.material.opacity-.03);
-    if(s.npc)s.npc.position.y=.18+Math.sin(t*1.8+s.col)*.015;
-  });
-  adjustQuality(now||performance.now());
-  renderer.render(scene,camera);
-}
-
-await Promise.all([buildChairs(),buildStageProps()]);
-animate();
-toast('조이스틱으로 움직여보세요');
-</script>
+<dialog id="audienceMonitor" class="hallDialog" aria-labelledby="audienceTitle"><div class="dialogHead"><h2 id="audienceTitle">참여자 비디오</h2><button data-close="audienceMonitor">닫기</button></div><label id="audienceChoice">참여자 선택 <select id="audiencePerson"></select></label><p id="audienceStatus" role="status"></p><div id="audienceTiles"></div></dialog>
+<dialog id="wallEditor" class="hallDialog wallDialog" aria-labelledby="wallEditorTitle">
+<div class="dialogHead"><h2 id="wallEditorTitle">벽 공지 관리</h2><button data-close="wallEditor">닫기</button></div>
+<label>게시 위치<select id="wallLocation"></select></label>
+<label>안내문<textarea id="wallText" maxlength="320" rows="4" placeholder="참여자에게 전할 내용을 입력하세요"></textarea></label>
+<label><span id="wallFileLabel">사진 첨부</span><input id="wallFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<a href="./lake-panorama.jpg" download="함께하장-네칸-예시.jpg">네 칸 너비 예시 사진 내려받기</a><div id="wallPreview"></div>
+<p id="wallStatus" role="status"></p><div class="dialogFoot"><button id="wallClear">이 벽 공지 내리기</button><button id="wallSave" class="primary">게시하기</button></div></dialog>
+<dialog id="wallReader" class="hallDialog wallDialog" aria-labelledby="wallReaderTitle"><div class="dialogHead"><h2 id="wallReaderTitle">벽 공지 보기</h2><button data-close="wallReader">닫기</button></div><label>게시 위치<select id="wallReadLocation"></select></label><p id="wallReadText"></p><div id="wallReadPhotos"></div></dialog>
+<dialog id="roomPlanner" class="hallDialog" aria-labelledby="roomPlannerTitle"><div class="dialogHead"><h2 id="roomPlannerTitle">6개 채널 관리</h2><button data-close="roomPlanner">닫기</button></div>
+<p>총 300명 기준이며 관리자와 강연도 정원에 포함됩니다. 방마다 담당자가 별도 기기에서 운영 링크로 먼저 입장해 주세요. 화면과 음성은 같은 방에만 전달됩니다.</p>
+<p>채널당 50명 · 총 300명<br>원활 1–19명 · 보통 20–39명 · 혼잡 40–50명</p><button type="button" id="generateRooms">6개 채널 링크 만들기</button><button type="button" id="copyDirectory" hidden>채널 선택 링크 복사</button><p role="status" id="planStatus"></p><div id="planLinks"></div><fieldset id="channelAnnounce" hidden><legend>채널 공지</legend><label>공지할 방 <select id="noticeRoom"></select></label><label>참여자에게 보낼 내용 <textarea id="channelMessage" maxlength="240" rows="3"></textarea></label><label><input type="checkbox" role="switch" id="channelEnabled"> 공지 알림 켜기</label><button id="saveChannelNotice">적용하기</button><p id="noticeResult" role="status"></p></fieldset></dialog>
+<dialog id="laptopPanel" class="hallDialog"><div class="dialogHead"><h2>내 노트북</h2><button data-close="laptopPanel">닫기</button></div><div class="lapTools"><button id="lapWatch">송출 화면 전체보기</button><button id="lapShare">내 PC 공유하기</button><button id="lapCamera">비디오 송출하기</button><button id="lapMic" role="switch" aria-checked="false">오디오 송출</button></div></dialog>
+<dialog id="musicDeck" class="hallDialog" aria-labelledby="musicTitle">
+<div class="dialogHead"><h2 id="musicTitle">배경음 · CD 플레이어</h2><button data-close="musicDeck">닫기</button></div>
+<div class="cdFace"><div class="compactDisc" aria-hidden="true"></div><div><strong id="trackTitle">선택한 음원 없음</strong><p id="deckStatus" role="status">음원을 선택하면 현재 본당에 재생됩니다.</p></div></div>
+<button id="deckDefault" type="button">기본 피아노 배경음 재생</button><label class="cdPick">음원 파일 선택<input type="file" id="deckFile" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac"></label>
+<audio id="deckAudio" preload="metadata" hidden></audio>
+<div class="cdTimeline"><input type="range" id="deckSeek" aria-label="재생 위치" step="0.1" min="0" max="1" value="0" disabled><output id="deckTime">0:00 / 0:00</output></div>
+<div class="cdTransport"><button id="deckPlay" disabled>재생</button><button id="deckStop" disabled>정지</button></div>
+<label class="cdLevel">음악 송출 음량 <input type="range" id="deckLevel" min="0" max="100" value="40"><output id="deckPercent">40%</output></label>
+</dialog>
+<dialog id="ambiencePanel" class="hallDialog" aria-labelledby="ambienceTitle"><div class="dialogHead"><h2 id="ambienceTitle">강당 분위기</h2><button data-close="ambiencePanel">닫기</button></div>
+<div class="ambienceTools"><label><span>강단 십자가</span><input type="checkbox" role="switch" id="stageCross"></label>
+<label for="stageBrightness">무대 조명 <output id="stagePercent"></output></label><input type="range" id="stageBrightness" min="0" max="100">
+<label for="houseBrightness">객석 조명 <output id="housePercent"></output></label><input type="range" id="houseBrightness" min="0" max="100"></div></dialog>
+<script src="./api-fallback.js"></script>
+<script src="./meeting.js"></script>
+<script src="./room-plan.js"></script>
+<script src="./live-tools.js"></script>
+<script src="./audio-tools.js"></script>
+<script src="./director-tools.js"></script>
+<script src="./media-settings.js"></script>
+<script src="./participation-tools.js"></script>
+<script src="./recording-tools.js"></script>
+<script src="./backstage-tools.js"></script>
+<script src="./meeting-session.js"></script>
+<script src="./seating-session.js"></script>
+<script src="./feedback.js"></script>
+<script src="./audience-monitor.js"></script><script src="./wall-notices.js"></script><script src="./music-deck.js"></script><script src="./hall-atmosphere.js"></script><script src="./verse-cards.js"></script><script src="./prayer-session.js"></script><script src="./device-console.js"></script>
+<script src="./hall-share.js"></script>
+<script src="./microphone-status.js"></script>
+<script src="./studio.js"></script>
+<script src="./laptop-studio.js"></script>
+<script src="./broadcast-standby.js"></script>
+<script src="./guestbook.js"></script>
+<link rel="stylesheet" href="./hall-sound.css">
+<script src="./hall-sound.js"></script>
+<script src="./channel-operations.js"></script>
+<script type="module" src="./hall.js"></script>
+<script src="./pwa-install.js"></script><script src="./bible-library.js"></script>
+<script src="./hamkke2-ui.js"></script>
 </body>
 </html>
