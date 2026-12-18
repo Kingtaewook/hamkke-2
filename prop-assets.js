@@ -2,7 +2,7 @@
 // assets/podium.glb · assets/chair.glb · assets/spotlight.glb 를 강당 무대와 객석에 배치합니다.
 // 모델은 모두 높이 1.0 정규화 · Y-up · 바닥 원점(0,0,0)입니다.
 import * as THREE from './three.module.min.js';
-import { GLTFLoader } from './GLTFLoader.js?v=3';
+import { GLTFLoader } from './GLTFLoader.js?v=4';
 
 const loader = new GLTFLoader();
 const url = path => new URL(path, import.meta.url).href;
@@ -16,12 +16,14 @@ function brighten(root, gain = 1.35) {
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const m of mats) {
       if (!m || !m.color || m.userData?.__hk2Bright) continue;
+      // 환경맵이 없는 씬에서는 금속도(metalness)가 높으면 검게 보이므로 비금속 위주로 낮춥니다.
+      if ('metalness' in m) m.metalness = Math.min(m.metalness ?? 0, 0.12);
+      if ('roughness' in m) m.roughness = Math.max(m.roughness ?? 0.8, 0.55);
       m.color.multiplyScalar(gain);
       if (m.emissive) {
-        m.emissive.copy(m.color).multiplyScalar(0.09);
-        m.emissiveIntensity = 0.55;
+        m.emissive.copy(m.color).multiplyScalar(0.12);
+        m.emissiveIntensity = 0.7;
       }
-      m.roughness = Math.min(1, (m.roughness ?? 0.8) + 0.05);
       m.userData = { ...(m.userData || {}), __hk2Bright: true };
       m.needsUpdate = true;
     }
@@ -110,7 +112,7 @@ export async function mountHamkkeProps({ scene, seats, floorAt, centreZ, mat, is
   const podiumGLB = await load('./assets/podium.glb');
   const podium = podiumGLB || fallbackPodium(mat);
   brighten(podium, podiumGLB ? 1.6 : 1);
-  const podiumScale = 1.14; // 연설대 높이 1.14m
+  const podiumScale = 1.2; // 연설대 높이 1.2m
   const podBaseY = fitHeight(podium, podiumScale);
   podium.position.set(-1.25, 0.12 + podBaseY, -14.55);
   podium.rotation.y = 0; // 모델 기본 정면(+Z)이 객석을 향함
