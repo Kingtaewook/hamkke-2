@@ -442,7 +442,7 @@ dialog::backdrop{background:rgba(7,5,12,.72) !important; backdrop-filter:blur(6p
   #room>header button{padding:6px 9px !important; font-size:10.5px !important; min-height:30px}
   #tourNotice{font-size:10.5px !important; padding:6px 6px 6px 12px !important; top:8px !important; width:auto}
   #tourNotice button{font-size:10px !important; padding:7px 10px !important}
-  #prayerTab{top:8px !important; right:8px !important; padding:7px 11px !important; font-size:11px !important}
+  #prayerTab{top:64px !important; right:8px !important; padding:7px 11px !important; font-size:11px !important}
   #toast{bottom:86px !important; font-size:12px !important}
   #movementPad{bottom:92px !important; left:10px !important}
   #sceneJump{bottom:92px !important; right:10px !important}
